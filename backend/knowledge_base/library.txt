@@ -1,0 +1,24 @@
+TITLE: Central Library, Timings, Collection & E-Resources
+CATEGORY: Library
+SOURCE_URL: https://aiems.edu.in/library/
+
+Central Library Timings & Librarian Contact:
+- Timings: Monday to Saturday, 9:00 am to 7:00 pm.
+- Librarian: Mr. Sangayya S Hiremath
+- Phone: +91 9986676800, +91 7676922581
+- Email: librarian@aiems.edu.in
+- Fully automated with Koha software and an OPAC (Online Public Access Catalogue); ID cards are barcoded. OPAC is accessible only inside the campus network.
+
+Library Collection:
+- 3,520 titles and 22,746 volumes
+- 14 print journals and 5 magazines
+- 1,081 CDs/DVDs
+- 200 student projects
+- VTU question papers (hard copies from 2018 onwards)
+- 10 newspapers
+- SC/ST Book Bank scheme available
+
+E-Resources & Digital Library:
+- About 12,499 e-journals and 1,800 conference proceedings (Elsevier ScienceDirect, Springer, IEEE, Taylor & Francis, Emerald, EBSCO, Magzter)
+- About 44,134 e-books (Springer, EBSCO, Taylor & Francis, Packt and others)
+- Open-access resources: NDLI, SWAYAM-NPTEL, Vidya Mitra, DOAJ, DOAB and OpenDOAR

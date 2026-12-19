@@ -1,0 +1,39 @@
+TITLE: Admissions, Entrance Codes, Fee Structure & Scholarships
+CATEGORY: Admissions
+SOURCE_URL: https://aiems.edu.in/admissions/
+
+2026-27 applications are open.
+Online application portal: https://aiems.in8.nopaperforms.com/
+
+Entrance Codes:
+- KCET code (B.E.): E168
+- COMEDK code (B.E.): E203
+- PGCET code (MBA / PG): B117 (also written "117" in places)
+
+B.E. Admission Routes (Seat Matrix):
+- CET Karnataka: 45% of seats
+- COMEDK: 30% of seats
+- Management quota: 25% of seats
+- B.E. college fee structure (as stated on the website): Rs 1,21,610.
+
+MBA Admission Routes (Seat Matrix):
+- CET Karnataka / PGCET: 50% of seats
+- Management quota: 50% of seats
+- Entrance tests accepted: PGCET, KMAT.
+- MBA college fee structure (as stated on the website): Rs 68,560.
+
+Note on Fees & Policy:
+Fee structure, admission policy and reservation policy follow government announcements made from time to time; the site links to official PDF fee documents. Confirm exact category-wise and current-year fees with the admissions office before payment.
+
+Admission Contacts:
+- B.E. and MBA: Dr. Santosh M Muranal, Principal. Phone: +91 9036568150 / +91 9141201831. Email: principal@aiems.edu.in, principalamruta@gmail.com.
+- Diploma / Polytechnic: Prof. Kari Ramakrishna, Principal, AIEMS Polytechnic. Phone: +91 9141201834. Email: aiemspolytechnic@gmail.com.
+
+Published Aggregate Admissions Figures (2025-26):
+- UG & PG total published: 952 across UG and PG (AI&ML 110, CSE 418, Civil 31, ECE 182, ISE 116, Mechanical 48, MBA 47 — note: these figures aggregate several years' intake tables on the site; treat with care).
+- Polytechnic admissions 2025-26: about 240 (Civil 19, Mechanical 37, CSE 10, ECE 12 for 2025-26 columns).
+
+Scholarships and Financial Aid:
+- Karnataka State Scholarship Portal (SSP): https://ssp.postmatric.karnataka.gov.in/ — For Karnataka-domiciled SC, ST and OBC students (pre-matric and post-matric). Applications are generally open from about February to June. Income limit listed includes below Rs 2.5 lakh for SC; limits for ST and OBC are also listed on the SSP portal (confirm before advising).
+- National Scholarships Portal (NSP): https://scholarships.gov.in/
+- Institutional scholarships: Management scholarship and scholarships for meritorious students are offered by AIEMS.

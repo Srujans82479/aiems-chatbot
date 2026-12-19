@@ -1,0 +1,37 @@
+TITLE: Courses, Departments & Approved Intake
+CATEGORY: Academics
+SOURCE_URL: https://aiems.edu.in/computer-science-and-engineering/
+
+Undergraduate B.E. Programmes (4 years, VTU affiliated, AICTE approved) - KCET code E168, COMEDK code E203:
+- Computer Science & Engineering (CSE): Approved intake 120
+- Artificial Intelligence & Machine Learning (AIML / AM): Approved intake 120
+- Electronics & Communication Engineering (ECE): Approved intake 60
+- Information Science & Engineering (ISE): Approved intake 60
+- Mechanical Engineering (ME): Approved intake 30
+- Civil Engineering (CE): Approved intake 30
+
+Lateral entry (diploma holders into 2nd year):
+About 10% extra over intake in each of the six branches (note: site lists base intakes AI&ML 60 / CSE 120 / ISE 60 / ECE 60 / Mechanical 30 / Civil 30 in the lateral-entry section; confirm latest intake with the admissions office).
+
+Postgraduate Programmes - PGCET code B117 (also written "117" in places):
+- MBA (2 years, VTU): Approved intake 60, PGCET quota 50%.
+  MBA specialisations: Marketing Management, Human Resource Management, Financial Management, Business Analytics.
+- M.Tech (CSE - AI & ML): Approved intake 18, PGCET quota 50%.
+- M.Tech (VLSI Design & Embedded Systems): Approved intake 18, PGCET quota 50%.
+
+Diploma / Polytechnic Programmes (3 years, AICTE and DTE Karnataka):
+- Civil Engineering: Approved intake 60
+- Computer Science & Engineering: Approved intake 60
+- Electronics & Communication Engineering: Approved intake 60
+- Mechanical Engineering: Approved intake 60
+
+Research Programmes (Ph.D / M.Sc by Research) - VTU-approved Research Centre "Amruta-Samshodhana":
+Fields: Computer Science, Civil Engineering, Electronics & Communication, and Physics.
+Duration: 3 years full-time or 6 years part-time.
+
+Other Departments:
+Department of Basic Science and Admin Department.
+
+Best Academic Practices:
+- Evening Prep Classes (since 2021): supports subject interaction, personal academic goals, independent learning, mentorship, and exam outcomes.
+- Project-Based Learning (since 2022): hands-on faculty-guided projects for first-year students in groups of 5 to 10.

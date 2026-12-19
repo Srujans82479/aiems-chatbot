@@ -1,0 +1,96 @@
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+
+class ChatSourceSchema(BaseModel):
+    title: str
+    source_file: str
+    source_url: str | None = None
+    category: str | None = None
+    excerpt: str
+    score: float = Field(ge=0.0, le=1.0)
+
+
+class ChatHistoryItem(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(..., max_length=2000)
+
+
+class ChatRequest(BaseModel):
+    question: str = Field(..., min_length=2, max_length=500)
+    session_id: str | None = Field(default=None, max_length=128)
+    history: list[ChatHistoryItem] = Field(default_factory=list, max_length=12)
+
+
+class ChatResponse(BaseModel):
+    answer: str
+    sources: list[ChatSourceSchema]
+    mode: Literal["retrieval_only", "llm", "fallback"]
+    grounded: bool
+    session_id: str
+    interaction_id: int
+
+
+class FeedbackRequest(BaseModel):
+    interaction_id: int = Field(..., ge=1)
+    rating: Literal["up", "down"]
+    comment: str | None = Field(default=None, max_length=1000)
+
+
+class FeedbackResponse(BaseModel):
+    status: str
+    feedback_id: int
+
+
+class DocumentResponse(BaseModel):
+    id: int
+    filename: str
+    title: str
+    category: str
+    source_url: str | None = None
+    chunk_count: int
+    updated_at: datetime
+
+
+class ReindexResponse(BaseModel):
+    status: str
+    documents_indexed: int
+    chunks_indexed: int
+
+
+class AdminLoginRequest(BaseModel):
+    username: str = Field(..., min_length=1, max_length=64)
+    password: str = Field(..., min_length=1, max_length=128)
+
+
+class AdminLoginResponse(BaseModel):
+    token: str
+    username: str
+    expires_at: int
+
+
+class DocumentDetailResponse(BaseModel):
+    filename: str
+    title: str
+    category: str
+    source_url: str | None = None
+    content: str
+    editable: bool
+
+
+class DocumentNoteRequest(BaseModel):
+    filename: str | None = Field(default=None, max_length=120)
+    title: str = Field(..., min_length=2, max_length=180)
+    category: str = Field(default="General", min_length=1, max_length=80)
+    source_url: str | None = Field(default=None, max_length=500)
+    content: str = Field(..., min_length=10, max_length=50000)
+
+
+class HealthResponse(BaseModel):
+    status: str
+    llm_provider: str
+    embedding_model: str
+    indexed_chunks: int
+    documents_count: int
