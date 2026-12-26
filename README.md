@@ -1,6 +1,6 @@
-# AIEMS Homepage Reconstruction + AURA (AIEMS Unified Retrieval Assistant)
+# AURA (AIEMS Unified Retrieval Assistant)
 
-A faithful reconstruction of the official **Amruta Institute of Engineering and Management Sciences (AIEMS), Bengaluru** homepage (`https://aiems.edu.in/`), enhanced with **AURA** (*AIEMS Unified Retrieval Assistant*) — a modern **Retrieval-Augmented Generation (RAG)** AI chatbot built with **React + TypeScript + FastAPI + Sentence Transformers + FAISS**.
+ **AURA** (*AIEMS Unified Retrieval Assistant*) — a modern **Retrieval-Augmented Generation (RAG)** AI chatbot built with **React + TypeScript + FastAPI + Sentence Transformers + FAISS**.
 
 > **Scope note:** This project reconstructs **only the homepage**. All navigation links, cards, and footer items link directly to their original official `aiems.edu.in` (and partner) pages rather than fabricating internal pages.
 
