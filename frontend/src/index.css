@@ -3,6 +3,9 @@
 @theme {
   --font-poppins: "Poppins", "Inter", system-ui, -apple-system, sans-serif;
   --font-body: "Poppins", "ABeeZee", "Inter", system-ui, sans-serif;
+  --font-aura-serif: "Newsreader", Georgia, "Times New Roman", serif;
+  --font-aura-sans: "Inter", "Anek Kannada", "Noto Sans Kannada", system-ui, -apple-system, sans-serif;
+  --font-aura-kannada: "Inter", "Anek Kannada", "Noto Sans Kannada", "Nirmala UI", system-ui, sans-serif;
 
   /* Official AIEMS Brand Palette */
   --color-aiems-orange: #f36b3b;
@@ -83,48 +86,192 @@
   animation-play-state: paused;
 }
 
-/* Subtle chatbot typing dots */
-@keyframes aiems-bounce-dot {
-  0%, 80%, 100% {
-    transform: translateY(0);
-    opacity: 0.45;
+/* Calm editorial loading pulse (no bouncing arcade dots) */
+@keyframes aura-breathe {
+  0%, 100% {
+    opacity: 0.25;
   }
-  40% {
-    transform: translateY(-4px);
-    opacity: 1;
+  50% {
+    opacity: 0.9;
   }
 }
 
-.aiems-typing-dot {
-  animation: aiems-bounce-dot 1.2s infinite ease-in-out;
+.aura-pulse-sq {
+  animation: aura-breathe 1.4s ease-in-out infinite;
 }
-.aiems-typing-dot:nth-child(2) {
-  animation-delay: 0.16s;
+.aura-pulse-sq:nth-child(2) {
+  animation-delay: 0.22s;
 }
-.aiems-typing-dot:nth-child(3) {
-  animation-delay: 0.32s;
+.aura-pulse-sq:nth-child(3) {
+  animation-delay: 0.44s;
+}
+
+/* Scoped editorial typography & restrained scrollbar for AURA */
+.aura-shell {
+  font-family: var(--font-aura-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Improved Kannada typeface (Anek Kannada UI font), crisp weight & breathing room */
+.aura-kn {
+  font-family: var(--font-aura-kannada);
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 1.9;
+  letter-spacing: 0.014em;
+  word-spacing: 0.08em;
+  color: #162032;
+  -webkit-font-smoothing: auto;
+}
+
+.aura-kn strong {
+  font-weight: 700;
+  color: #122344;
+}
+
+.aura-kn a {
+  font-family: "Inter", system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+
+.aura-kn-heading {
+  font-family: var(--font-aura-kannada);
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.7;
+  letter-spacing: 0.012em;
+}
+
+.aura-kn-chip {
+  font-family: var(--font-aura-kannada);
+  font-weight: 600;
+  letter-spacing: 0.012em;
+}
+
+.aura-scroll {
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(25, 47, 89, 0.18) transparent;
+}
+.aura-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+.aura-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.aura-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(25, 47, 89, 0.18);
+  border-radius: 9999px;
+}
+.aura-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(25, 47, 89, 0.34);
 }
 
 @keyframes aiems-panel-in {
   from {
     opacity: 0;
-    transform: translateY(14px) scale(0.97);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateY(0);
   }
 }
 
 .aiems-chat-enter {
-  animation: aiems-panel-in 0.22s ease-out forwards;
+  animation: aiems-panel-in 0.18s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Smooth origin-anchored expansion from the Ask AURA launcher button */
+@keyframes aura-panel-expand {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 26px, 0) scale(0.22, 0.14);
+  }
+  32% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1, 1);
+  }
+}
+
+@keyframes aura-panel-collapse {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1, 1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0) scale(0.22, 0.14);
+  }
+}
+
+.aura-panel-open {
+  transform-origin: calc(100% - 22px) 100%;
+  will-change: transform, opacity;
+  animation: aura-panel-expand 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.aura-panel-close {
+  transform-origin: calc(100% - 22px) 100%;
+  will-change: transform, opacity;
+  pointer-events: none;
+  animation: aura-panel-collapse 0.22s cubic-bezier(0.4, 0, 0.85, 0.35) both;
+}
+
+@media (min-width: 640px) {
+  .aura-panel-open,
+  .aura-panel-close {
+    transform-origin: calc(100% - 56px) 100%;
+  }
+}
+
+/* Smooth fade-in reveal for incoming answers & progressive typing lines */
+@keyframes aura-line-fade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.aura-answer-in {
+  animation: aura-line-fade 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Soft word-by-word fade-in while AURA streams each reply */
+@keyframes aura-word-reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.aura-word-fade {
+  animation: aura-word-reveal 0.42s ease-out both;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .aiems-marquee-track,
   .aiems-vertical-track,
-  .aiems-typing-dot,
-  .aiems-chat-enter {
+  .aura-pulse-sq,
+  .aiems-chat-enter,
+  .aura-panel-open,
+  .aura-panel-close,
+  .aura-answer-in,
+  .aura-word-fade {
     animation: none;
   }
 }

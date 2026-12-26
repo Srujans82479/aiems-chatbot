@@ -14,12 +14,19 @@ def _sign_payload(payload_b64: str, secret: str) -> str:
     return base64.urlsafe_b64encode(digest).decode("ascii").rstrip("=")
 
 
+def _token_secret(settings: Settings) -> str:
+    """Uses a dedicated ADMIN_TOKEN_SECRET when set so login password != token signing key."""
+    if settings.admin_token_secret.strip():
+        return settings.admin_token_secret.strip()
+    return hashlib.sha256(f"aura-token:{settings.admin_api_key}".encode("utf-8")).hexdigest()
+
+
 def create_admin_token(username: str, settings: Settings) -> tuple[str, int]:
     """Creates a stateless HMAC-SHA256 signed token containing username + expiry."""
     expires_at = int(time.time()) + settings.admin_token_ttl_seconds
     raw_payload = f"{username}:{expires_at}".encode("utf-8")
     payload_b64 = base64.urlsafe_b64encode(raw_payload).decode("ascii").rstrip("=")
-    signature = _sign_payload(payload_b64, settings.admin_api_key)
+    signature = _sign_payload(payload_b64, _token_secret(settings))
     return f"{payload_b64}.{signature}", expires_at
 
 
@@ -28,7 +35,7 @@ def verify_admin_token(token: str, settings: Settings) -> str | None:
     if len(parts) != 2:
         return None
     payload_b64, provided_sig = parts
-    expected_sig = _sign_payload(payload_b64, settings.admin_api_key)
+    expected_sig = _sign_payload(payload_b64, _token_secret(settings))
     if not secrets.compare_digest(provided_sig, expected_sig):
         return None
     padding = "=" * (-len(payload_b64) % 4)

@@ -65,6 +65,36 @@ class FeedbackEntry(Base):
     interaction: Mapped[ChatInteraction] = relationship(back_populates="feedback_entries")
 
 
+class CustomQA(Base):
+    """Admin-managed instant Q&A entries stored in SQLite (overrides static question bank)."""
+
+    __tablename__ = "custom_qa"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    question_triggers: Mapped[str] = mapped_column(Text)  # comma or newline separated phrases
+    answer: Mapped[str] = mapped_column(Text)
+    category: Mapped[str] = mapped_column(String(100), default="General")
+    source_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+
+
+class AdmissionEnquiry(Base):
+    """Stores admission callback enquiries (name + contact number) captured in AURA."""
+
+    __tablename__ = "admission_enquiries"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(120))
+    phone: Mapped[str] = mapped_column(String(32))
+    question: Mapped[str | None] = mapped_column(Text, nullable=True)
+    session_id: Mapped[str | None] = mapped_column(String(128), nullable=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+
+
 def _build_engine():
     settings = get_settings()
     if settings.database_url.startswith("sqlite:///"):

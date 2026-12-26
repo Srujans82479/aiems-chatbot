@@ -1,20 +1,30 @@
+import io
 import re
 import secrets
+from collections import Counter
+from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
+from pypdf import PdfReader
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.rate_limit import enforce_rate_limit
 from app.core.security import create_admin_token, verify_admin_key
-from app.db.models import DocumentRecord, get_db
+from app.db.models import ChatInteraction, CustomQA, DocumentRecord, FeedbackEntry, get_db
 from app.rag.loader import load_document
 from app.schemas.api import (
+    AdminAnalyticsResponse,
     AdminLoginRequest,
     AdminLoginResponse,
+    AnalyticsCountItem,
+    CustomQARequest,
+    CustomQAResponse,
     DocumentDetailResponse,
     DocumentNoteRequest,
     DocumentResponse,
+    FeedbackNoteItem,
     OfficialSiteSyncResponse,
     ReindexResponse,
 )
@@ -58,6 +68,7 @@ def _format_txt_document(title: str, category: str, source_url: str | None, cont
 
 @auth_router.post("/login", response_model=AdminLoginResponse)
 def admin_login(payload: AdminLoginRequest, request: Request) -> AdminLoginResponse:
+    enforce_rate_limit(request, "login")
     settings = getattr(request.app.state, "settings", None) or get_settings()
     user_ok = secrets.compare_digest(payload.username.strip(), settings.admin_username)
     pass_ok = secrets.compare_digest(payload.password, settings.admin_api_key)
@@ -213,6 +224,21 @@ async def upload_document(
             detail="File exceeds 10 MB limit.",
         )
 
+    if suffix == ".pdf":
+        if not content.startswith(b"%PDF-"):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid PDF file: missing PDF header.",
+            )
+        try:
+            reader = PdfReader(io.BytesIO(content))
+            _ = len(reader.pages)
+        except Exception as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Corrupted or unreadable PDF file.",
+            ) from exc
+
     pipeline = request.app.state.rag_pipeline
     safe_name = _safe_filename(file.filename)
     pipeline.kb_dir.mkdir(parents=True, exist_ok=True)
@@ -265,3 +291,141 @@ def sync_official_website(
         chunks_indexed=chunks_count,
         errors=result.errors,
     )
+
+
+@router.get("/analytics", response_model=AdminAnalyticsResponse)
+def get_admin_analytics(db: Session = Depends(get_db)) -> AdminAnalyticsResponse:
+    """Summarizes chat activity, feedback votes, top queries, and unanswered questions."""
+    chats = db.query(ChatInteraction).order_by(ChatInteraction.created_at.desc()).limit(1000).all()
+    total_chats = db.query(ChatInteraction).count()
+    grounded_count = db.query(ChatInteraction).filter(ChatInteraction.grounded.is_(True)).count()
+    fallback_count = total_chats - grounded_count
+    feedback_up = db.query(FeedbackEntry).filter(FeedbackEntry.rating == "up").count()
+    feedback_down = db.query(FeedbackEntry).filter(FeedbackEntry.rating == "down").count()
+    custom_qa_count = db.query(CustomQA).count()
+
+    top_counter: Counter[str] = Counter()
+    unanswered_counter: Counter[str] = Counter()
+    display_map: dict[str, str] = {}
+    for row in chats:
+        cleaned = row.question.strip()
+        if not cleaned:
+            continue
+        key = re.sub(r"\s+", " ", cleaned.lower())
+        display_map.setdefault(key, cleaned)
+        top_counter[key] += 1
+        if not row.grounded:
+            unanswered_counter[key] += 1
+
+    top_questions = [
+        AnalyticsCountItem(question=display_map[k], count=cnt)
+        for k, cnt in top_counter.most_common(8)
+    ]
+    unanswered_questions = [
+        AnalyticsCountItem(question=display_map[k], count=cnt)
+        for k, cnt in unanswered_counter.most_common(10)
+    ]
+    recent_down_rows = (
+        db.query(FeedbackEntry, ChatInteraction.question)
+        .join(ChatInteraction, FeedbackEntry.interaction_id == ChatInteraction.id)
+        .filter(FeedbackEntry.rating == "down")
+        .order_by(FeedbackEntry.created_at.desc())
+        .limit(15)
+        .all()
+    )
+    recent_feedback = [
+        FeedbackNoteItem(
+            question=q_text.strip(),
+            comment=(fb.comment.strip() if fb.comment else None),
+            created_at=fb.created_at,
+        )
+        for fb, q_text in recent_down_rows
+    ]
+    return AdminAnalyticsResponse(
+        total_chats=total_chats,
+        grounded_count=grounded_count,
+        fallback_count=fallback_count,
+        feedback_up=feedback_up,
+        feedback_down=feedback_down,
+        custom_qa_count=custom_qa_count,
+        top_questions=top_questions,
+        unanswered_questions=unanswered_questions,
+        recent_feedback=recent_feedback,
+    )
+
+
+@router.get("/qa", response_model=list[CustomQAResponse])
+def list_custom_qa(db: Session = Depends(get_db)) -> list[CustomQAResponse]:
+    rows = db.query(CustomQA).order_by(CustomQA.updated_at.desc()).all()
+    return [
+        CustomQAResponse(
+            id=r.id,
+            question_triggers=r.question_triggers,
+            answer=r.answer,
+            category=r.category,
+            source_url=r.source_url,
+            updated_at=r.updated_at,
+        )
+        for r in rows
+    ]
+
+
+@router.post("/qa", response_model=CustomQAResponse)
+def create_custom_qa(
+    payload: CustomQARequest,
+    db: Session = Depends(get_db),
+) -> CustomQAResponse:
+    row = CustomQA(
+        question_triggers=payload.question_triggers.strip(),
+        answer=payload.answer.strip(),
+        category=payload.category.strip() or "General",
+        source_url=(payload.source_url.strip() if payload.source_url else None),
+        updated_at=datetime.now(timezone.utc),
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return CustomQAResponse(
+        id=row.id,
+        question_triggers=row.question_triggers,
+        answer=row.answer,
+        category=row.category,
+        source_url=row.source_url,
+        updated_at=row.updated_at,
+    )
+
+
+@router.put("/qa/{qa_id}", response_model=CustomQAResponse)
+def update_custom_qa(
+    qa_id: int,
+    payload: CustomQARequest,
+    db: Session = Depends(get_db),
+) -> CustomQAResponse:
+    row = db.query(CustomQA).filter(CustomQA.id == qa_id).first()
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Q&A entry not found.")
+    row.question_triggers = payload.question_triggers.strip()
+    row.answer = payload.answer.strip()
+    row.category = payload.category.strip() or "General"
+    row.source_url = payload.source_url.strip() if payload.source_url else None
+    row.updated_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(row)
+    return CustomQAResponse(
+        id=row.id,
+        question_triggers=row.question_triggers,
+        answer=row.answer,
+        category=row.category,
+        source_url=row.source_url,
+        updated_at=row.updated_at,
+    )
+
+
+@router.delete("/qa/{qa_id}")
+def delete_custom_qa(qa_id: int, db: Session = Depends(get_db)) -> dict[str, str]:
+    row = db.query(CustomQA).filter(CustomQA.id == qa_id).first()
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Q&A entry not found.")
+    db.delete(row)
+    db.commit()
+    return {"status": "deleted"}

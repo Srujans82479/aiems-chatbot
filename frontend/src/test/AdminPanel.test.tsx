@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { AdminPanel } from '@/components/chatbot/AdminPanel';
+import { AdminPanel } from '@/chatbot/AdminPanel';
 
 describe('AURA AdminPanel', () => {
   beforeEach(() => {
@@ -105,6 +105,104 @@ describe('AURA AdminPanel', () => {
 
     await waitFor(() => {
       expect(screen.getByRole('alert')).toHaveTextContent(/Incorrect admin username or password/i);
+    });
+  });
+
+  it('shows Analytics tab and lets admin fix an unanswered question via Q&A Bank', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+
+      if (url.endsWith('/api/admin/login') && method === 'POST') {
+        return new Response(
+          JSON.stringify({ token: 'tok-999', username: 'admin', expires_at: 9999999999 }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.endsWith('/api/admin/documents') && method === 'GET') {
+        return new Response(JSON.stringify([]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.endsWith('/api/admin/analytics') && method === 'GET') {
+        return new Response(
+          JSON.stringify({
+            total_chats: 5,
+            grounded_count: 4,
+            fallback_count: 1,
+            feedback_up: 3,
+            feedback_down: 1,
+            custom_qa_count: 0,
+            top_questions: [{ question: 'B.e details?', count: 3 }],
+            unanswered_questions: [{ question: 'hostel mess fee?', count: 1 }],
+            recent_feedback: [
+              {
+                question: 'MBA fees?',
+                comment: 'Outdated',
+                created_at: '2026-12-26T09:50:00Z',
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.endsWith('/api/admin/qa') && method === 'POST') {
+        return new Response(
+          JSON.stringify({
+            id: 1,
+            question_triggers: 'hostel mess fee?',
+            answer: 'Contact hostel warden for current mess fee.',
+            category: 'General',
+            source_url: 'https://aiems.edu.in/',
+            updated_at: '2026-12-26T10:00:00Z',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.endsWith('/api/admin/qa') && method === 'GET') {
+        return new Response(
+          JSON.stringify([
+            {
+              id: 1,
+              question_triggers: 'hostel mess fee?',
+              answer: 'Contact hostel warden for current mess fee.',
+              category: 'General',
+              source_url: 'https://aiems.edu.in/',
+              updated_at: '2026-12-26T10:00:00Z',
+            },
+          ]),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      throw new Error(`Unexpected call: ${method} ${url}`);
+    });
+
+    const user = userEvent.setup();
+    render(<AdminPanel onBackToChat={vi.fn()} onKnowledgeUpdated={vi.fn()} />);
+
+    await user.type(screen.getByLabelText('Admin Password'), 'secret-pass');
+    await user.click(screen.getByRole('button', { name: /Sign In to Manage AURA/i }));
+
+    await waitFor(() => expect(screen.getByRole('button', { name: /Analytics/i })).toBeInTheDocument());
+    await user.click(screen.getByRole('button', { name: /Analytics/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('hostel mess fee?')).toBeInTheDocument();
+      expect(screen.getByText('80% answered')).toBeInTheDocument();
+      expect(screen.getByText(/Dislike Feedback Reasons/i)).toBeInTheDocument();
+      expect(screen.getByText('Outdated')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /Add Answer/i }));
+    await user.type(
+      screen.getByPlaceholderText(/Write a clear, direct verified answer/i),
+      'Contact hostel warden for current mess fee.',
+    );
+    await user.click(screen.getByRole('button', { name: /Save Q&A/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Custom Q&A saved/i)).toBeInTheDocument();
     });
   });
 });

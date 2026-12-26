@@ -1,4 +1,4 @@
-"""Lightweight real-time extractor syncing `frontend/src/data/homepageData.ts` into AURA.
+"""Lightweight real-time extractor syncing `frontend/src/homepage/homepageData.ts` into AURA.
 
 Whenever a developer saves edits to the React homepage data file (phone numbers, email,
 address, Vision, Mission, Why Choose AIEMS, Best Practices, News & Updates, etc.),

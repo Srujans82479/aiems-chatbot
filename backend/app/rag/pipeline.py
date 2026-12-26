@@ -11,20 +11,22 @@ import numpy as np
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
-from app.db.models import DocumentRecord
+from app.db.models import CustomQA, DocumentRecord
 from app.rag.chunker import TextChunk, chunk_document
 from app.rag.context_resolver import resolve_followup_query
 from app.rag.embeddings import EmbeddingProvider, SentenceTransformerEmbeddingProvider
+from app.rag.feedback_learner import get_rejected_answers_for_query, is_answer_rejected
 from app.rag.followups import build_related_questions
 from app.rag.homepage_sync import sync_homepage_data_to_kb
-from app.rag.llm import generate_llm_answer
+from app.rag.kannada_support import detect_reply_language, format_bilingual_answer
+from app.rag.llm import generate_llm_answer, stream_gemini_answer
 from app.rag.loader import load_directory
 from app.rag.official_site_sync import OfficialSyncResult, sync_official_website_to_kb
 from app.rag.query_normalizer import build_vocab_from_texts, normalize_query
 from app.rag.question_bank import QUESTION_BANK, QAEntry
 from app.rag.vectorstore import FaissVectorStore, SearchHit
 
-_SHORT_DOMAIN_TOKENS = {"be", "ug", "pg", "cs", "ec", "me", "ce", "am", "is", "ai", "ml", "ig", "fb", "mt", "bh", "gh"}
+_SHORT_DOMAIN_TOKENS = {"be", "ug", "pg", "cs", "ec", "ce", "ai", "ml", "ig", "fb", "mt", "bh", "gh"}
 
 _STOP_WORDS = {
     "a", "an", "the", "is", "are", "was", "were", "be", "been", "being", "do", "does", "did",
@@ -35,6 +37,7 @@ _STOP_WORDS = {
     "of", "in", "on", "at", "to", "by", "as", "it", "its", "their", "they", "you", "your",
     "my", "our", "we", "i", "available", "offered", "offer", "provide", "details", "detail",
     "information", "info", "aiems", "college", "institute", "campus", "bengaluru", "bangalore",
+    "much", "many", "yeshtu", "yestu", "eshtu", "estu", "na", "bagge", "heli", "kodi",
 }
 
 
@@ -85,7 +88,7 @@ def _has_lexical_grounding(question: str, hits: list[SearchHit]) -> bool:
 
 
 # Maps auto-synced homepage sections (`website_live_sync.txt`) to overlapping QAEntry topic IDs.
-# Whenever a developer edits one of these sections in `frontend/src/data/homepageData.ts`,
+# Whenever a developer edits one of these sections in `frontend/src/homepage/homepageData.ts`,
 # AURA automatically bypasses the static QA answer for those topics and reads the live edit!
 _LIVE_SYNC_SECTION_TOPICS: dict[str, set[str]] = {
     "Homepage Contact & Location:": {"contact_details", "location_address", "principal"},
@@ -311,7 +314,7 @@ class RAGPipeline:
         order = np.argsort(sims)[::-1][:10]
         for idx in order:
             score = float(sims[idx])
-            if score < 0.72:
+            if score < 0.78:
                 break
             entry = self._qb_entries[int(idx)]
             if allowed(entry):
@@ -555,6 +558,9 @@ class RAGPipeline:
             # Prioritize freshly edited homepage live-sync content over older static KB files
             if self._overridden_live_topics and hit.chunk.source_file == "website_live_sync.txt":
                 bonus += 0.35
+            # Keep raw scraped official-site menu dumps from outranking clean curated KB docs
+            if hit.chunk.source_file == "official_site_live_sync.txt":
+                bonus -= 0.18
 
             hybrid_score = min(1.0, hit.score + coverage * 0.28 + bonus)
 
@@ -578,16 +584,127 @@ class RAGPipeline:
 
         return top_hits
 
+    def _match_custom_qa(
+        self, raw_question: str, normalized_question: str, db: Session | None
+    ) -> RAGAnswer | None:
+        """Matches admin-managed SQLite CustomQA entries BEFORE static QUESTION_BANK."""
+        if db is None:
+            return None
+        try:
+            rows = db.query(CustomQA).order_by(CustomQA.updated_at.desc()).all()
+        except Exception:
+            return None
+        if not rows:
+            return None
+
+        raw_clean = _clean_phrase(raw_question)
+        norm_clean = _clean_phrase(normalized_question)
+        raw_tokens = set(raw_clean.split()) - _STOP_WORDS
+        norm_tokens = set(norm_clean.split()) - _STOP_WORDS
+
+        best_row: CustomQA | None = None
+        best_score = 0.0
+
+        for row in rows:
+            triggers = [
+                _clean_phrase(part)
+                for part in re.split(r"[,\n;]+", row.question_triggers)
+                if part.strip()
+            ]
+            for trig in triggers:
+                if not trig:
+                    continue
+                if trig == raw_clean or trig == norm_clean:
+                    best_row = row
+                    best_score = 1.0
+                    break
+                trig_tokens = set(trig.split()) - _STOP_WORDS
+                if trig_tokens and (trig_tokens == raw_tokens or trig_tokens == norm_tokens):
+                    if 0.95 > best_score:
+                        best_row = row
+                        best_score = 0.95
+                elif len(trig_tokens) >= 2:
+                    overlap = len(trig_tokens & (raw_tokens | norm_tokens)) / len(trig_tokens)
+                    if overlap >= 0.8 and overlap > best_score:
+                        best_row = row
+                        best_score = overlap
+            if best_score == 1.0:
+                break
+
+        if best_row is None:
+            return None
+
+        source_url = best_row.source_url or "https://aiems.edu.in/"
+        title = f"AIEMS {best_row.category} Update"
+        fake_hit = SearchHit(
+            chunk=TextChunk(
+                chunk_id=f"custom-qa-{best_row.id}",
+                text=best_row.answer,
+                title=title,
+                source_file="admin_custom_qa",
+                category=best_row.category,
+                source_url=source_url,
+            ),
+            score=0.98,
+        )
+        return RAGAnswer(
+            answer=best_row.answer,
+            sources=[
+                {
+                    "title": title,
+                    "source_file": "admin_custom_qa",
+                    "source_url": source_url,
+                    "category": best_row.category,
+                    "excerpt": best_row.answer[:240],
+                    "score": 0.98,
+                }
+            ],
+            mode="retrieval_only",
+            grounded=True,
+            top_score=0.98,
+            related_questions=build_related_questions(raw_question, [fake_hit]),
+        )
+
     async def ask(
-        self, question: str, history: list[dict[str, str]] | None = None
+        self,
+        question: str,
+        history: list[dict[str, str]] | None = None,
+        db: Session | None = None,
+        language: str = "auto",
     ) -> RAGAnswer:
-        effective_question, used_context = resolve_followup_query(question, history)
+        reply_lang, stripped_question, is_pure_lang_switch = detect_reply_language(
+            question, requested=language
+        )
+        # If the user just typed "in kannada" / "both" / "in english", re-answer the previous question!
+        query_to_resolve = stripped_question
+        if is_pure_lang_switch and history:
+            prev_user = next(
+                (m.get("content", "").strip() for m in reversed(history) if m.get("role") == "user" and m.get("content", "").strip()),
+                None,
+            )
+            if prev_user:
+                _, prev_clean, _ = detect_reply_language(prev_user, requested="en")
+                query_to_resolve = prev_clean or prev_user
+
+        effective_question, used_context = resolve_followup_query(query_to_resolve, history)
         normalized = normalize_query(effective_question, self._vocab)
 
-        # Try comprehensive verified Question Bank first (exact + short-form + semantic vector match).
-        # Automatically defers to live FAISS chunks if the topic's source file was edited by an admin!
+        # Priority 1: Admin-managed SQLite Custom Q&A Bank (live edits, no Python change needed!)
+        custom_ans = self._match_custom_qa(effective_question, normalized, db)
+        if custom_ans is not None:
+            if reply_lang != "en":
+                custom_ans.answer = format_bilingual_answer(
+                    custom_ans.answer, None, reply_lang, overridden=True
+                )
+            return custom_ans
+
+        # Priority 2: Verified static Question Bank (auto-yields if edited OR net-downvoted by users!)
+        rejected_prefixes = get_rejected_answers_for_query(db, question, normalized)
         qa_entry = self._match_question_bank(effective_question, normalized)
-        if qa_entry is not None:
+        if qa_entry is not None and not is_answer_rejected(qa_entry.answer, rejected_prefixes):
+            final_answer = format_bilingual_answer(
+                qa_entry.answer, qa_entry.topic_id, reply_lang, overridden=False
+            )
             fake_hit = SearchHit(
                 chunk=TextChunk(
                     chunk_id=qa_entry.topic_id,
@@ -610,7 +727,7 @@ class RAGPipeline:
                 }
             ]
             return RAGAnswer(
-                answer=qa_entry.answer,
+                answer=final_answer,
                 sources=sources,
                 mode="retrieval_only",
                 grounded=True,
@@ -622,13 +739,14 @@ class RAGPipeline:
 
         hits = self.retrieve(effective_question)
         if not hits:
+            fallback_en = (
+                "I don't have information on that right now.\n\n"
+                "Please check https://aiems.edu.in/ or contact the college office directly:\n"
+                "- **Phone:** +91 9036568150, +91 9141201831\n"
+                "- **Email:** principal@aiems.edu.in"
+            )
             return RAGAnswer(
-                answer=(
-                    "I don't have information on that right now.\n\n"
-                    "Please check https://aiems.edu.in/ or contact the college office directly:\n"
-                    "- **Phone:** +91 9036568150, +91 9141201831\n"
-                    "- **Email:** principal@aiems.edu.in"
-                ),
+                answer=format_bilingual_answer(fallback_en, "__fallback__", reply_lang),
                 sources=[],
                 mode="fallback",
                 grounded=False,
@@ -641,7 +759,12 @@ class RAGPipeline:
             hits,
             self.settings,
             history=history if used_context or history else None,
+            language=reply_lang,
         )
+        if mode_used == "retrieval_only" and reply_lang != "en":
+            answer_text = format_bilingual_answer(
+                answer_text, None, reply_lang, overridden=True
+            )
         sources = [
             {
                 "title": hit.chunk.title,
@@ -665,3 +788,138 @@ class RAGPipeline:
             top_score=round(hits[0].score, 4),
             related_questions=build_related_questions(effective_question, hits, history),
         )
+
+    async def prepare_stream(
+        self,
+        question: str,
+        history: list[dict[str, str]] | None = None,
+        db: Session | None = None,
+        language: str = "auto",
+    ) -> tuple[RAGAnswer | None, dict | None]:
+        """Returns (final_answer, None) for fast-path/retrieval_only OR (None, stream_ctx) for live Gemini SSE."""
+        provider = self.settings.llm_provider.strip().lower()
+        if provider != "gemini" or not self.settings.llm_api_key.strip():
+            return await self.ask(question, history=history, db=db, language=language), None
+
+        reply_lang, stripped_question, is_pure_lang_switch = detect_reply_language(
+            question, requested=language
+        )
+        query_to_resolve = stripped_question
+        if is_pure_lang_switch and history:
+            prev_user = next(
+                (
+                    m.get("content", "").strip()
+                    for m in reversed(history)
+                    if m.get("role") == "user" and m.get("content", "").strip()
+                ),
+                None,
+            )
+            if prev_user:
+                _, prev_clean, _ = detect_reply_language(prev_user, requested="en")
+                query_to_resolve = prev_clean or prev_user
+
+        effective_question, used_context = resolve_followup_query(query_to_resolve, history)
+        normalized = normalize_query(effective_question, self._vocab)
+
+        # Priority 1: Admin custom Q&A
+        custom_ans = self._match_custom_qa(effective_question, normalized, db)
+        if custom_ans is not None:
+            if reply_lang != "en":
+                custom_ans.answer = format_bilingual_answer(
+                    custom_ans.answer, None, reply_lang, overridden=True
+                )
+            return custom_ans, None
+
+        # Priority 2: Verified static Question Bank (auto-yields if edited OR net-downvoted by users!)
+        rejected_prefixes = get_rejected_answers_for_query(db, question, normalized)
+        qa_entry = self._match_question_bank(effective_question, normalized)
+        if qa_entry is not None and not is_answer_rejected(qa_entry.answer, rejected_prefixes):
+            final_answer = format_bilingual_answer(
+                qa_entry.answer, qa_entry.topic_id, reply_lang, overridden=False
+            )
+            fake_hit = SearchHit(
+                chunk=TextChunk(
+                    chunk_id=qa_entry.topic_id,
+                    text=qa_entry.answer,
+                    title=qa_entry.title,
+                    source_file=qa_entry.source_file,
+                    category=qa_entry.category,
+                    source_url=qa_entry.source_url,
+                ),
+                score=0.95,
+            )
+            return (
+                RAGAnswer(
+                    answer=final_answer,
+                    sources=[
+                        {
+                            "title": qa_entry.title,
+                            "source_file": qa_entry.source_file,
+                            "source_url": qa_entry.source_url,
+                            "category": qa_entry.category,
+                            "excerpt": qa_entry.answer[:240],
+                            "score": 0.95,
+                        }
+                    ],
+                    mode="retrieval_only",
+                    grounded=True,
+                    top_score=0.95,
+                    related_questions=build_related_questions(
+                        effective_question, [fake_hit], history
+                    ),
+                ),
+                None,
+            )
+
+        hits = self.retrieve(effective_question)
+        if not hits:
+            fallback_en = (
+                "I don't have information on that right now.\n\n"
+                "Please check https://aiems.edu.in/ or contact the college office directly:\n"
+                "- **Phone:** +91 9036568150, +91 9141201831\n"
+                "- **Email:** principal@aiems.edu.in"
+            )
+            return (
+                RAGAnswer(
+                    answer=format_bilingual_answer(fallback_en, "__fallback__", reply_lang),
+                    sources=[],
+                    mode="fallback",
+                    grounded=False,
+                    top_score=None,
+                    related_questions=build_related_questions(effective_question, [], history),
+                ),
+                None,
+            )
+
+        sources = [
+            {
+                "title": hit.chunk.title,
+                "source_file": hit.chunk.source_file,
+                "source_url": hit.chunk.source_url,
+                "category": hit.chunk.category,
+                "excerpt": (
+                    hit.chunk.text
+                    if len(hit.chunk.text) <= 240
+                    else hit.chunk.text[:237].rsplit(" ", 1)[0] + "..."
+                ),
+                "score": round(hit.score, 4),
+            }
+            for hit in hits
+        ]
+        ctx = {
+            "effective_question": effective_question,
+            "hits": hits,
+            "sources": sources,
+            "history": history if used_context or history else None,
+            "language": reply_lang,
+            "top_score": round(hits[0].score, 4),
+            "related_questions": build_related_questions(effective_question, hits, history),
+            "stream_fn": lambda: stream_gemini_answer(
+                effective_question,
+                hits,
+                self.settings,
+                history=history if used_context or history else None,
+                language=reply_lang,
+            ),
+        }
+        return None, ctx

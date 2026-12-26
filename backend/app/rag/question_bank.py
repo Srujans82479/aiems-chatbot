@@ -29,6 +29,26 @@ class QAEntry:
 
 
 QUESTION_BANK: tuple[QAEntry, ...] = (
+    # ── 0. GREETINGS ───────────────────────────────────────────────────────────
+    QAEntry(
+        topic_id="greeting",
+        title="AURA — AIEMS Unified Retrieval Assistant",
+        source_file="about_aiems.txt",
+        source_url="https://aiems.edu.in/",
+        category="General",
+        answer=(
+            "Hi! I'm doing great, thanks for asking. I'm **AURA**, the AIEMS assistant.\n\n"
+            "You can ask me about B.E., MBA, M.Tech, Diploma admissions, fees, KCET/COMEDK cutoffs, "
+            "faculty & HODs, placements, hostel, library, or bus routes."
+        ),
+        questions=(
+            "hi", "hii", "hiii", "hello", "helo", "hey", "heyy",
+            "hi how are you", "hi how r u", "how are you", "how r u", "how are u",
+            "hru", "hyd", "how do you do", "whats up", "what's up", "sup",
+            "good morning", "gm", "good afternoon", "good evening",
+            "namaste", "namaskara", "hi aura", "hello aura", "hey aura",
+        ),
+    ),
     # ── 1. INSTITUTION OVERVIEW ────────────────────────────────────────────────
     QAEntry(
         topic_id="about_aiems",
@@ -37,10 +57,12 @@ QUESTION_BANK: tuple[QAEntry, ...] = (
         source_url="https://aiems.edu.in/about-aiems/",
         category="College Information",
         answer=(
-            "Amruta Institute of Engineering and Management Sciences (AIEMS) is a private, "
-            "co-educational college in Bidadi, Bengaluru, established in 2008 under BVV Sangha, "
-            "Bagalkot. It is affiliated with VTU Belagavi, approved by AICTE and the Government "
-            "of Karnataka, and accredited with NAAC B++."
+            "**Amruta Institute of Engineering and Management Sciences (AIEMS)**\n\n"
+            "- **Type:** Private, co-educational college *(established 2008)*\n"
+            "- **Trust:** BVV Sangha, Bagalkot\n"
+            "- **Location:** Bidadi, Bengaluru\n"
+            "- **Affiliation & Approvals:** VTU Belagavi, AICTE, Government of Karnataka\n"
+            "- **Accreditation:** NAAC B++"
         ),
         questions=(
             "about aiems", "tell me about aiems", "what is aiems", "aiems info",
@@ -48,10 +70,14 @@ QUESTION_BANK: tuple[QAEntry, ...] = (
             "institution overview", "aiems overview", "full form of aiems",
             "aiems full form", "wt is aiems", "abt aiems", "intro to aiems",
             "describe aiems", "what kind of college is aiems", "is aiems private or government",
+            "is it private or government", "is this college private", "is aiems private",
+            "is it a government college", "private or govt", "private or government",
+            "is aiems govt", "is this private or govt", "is aiems autonomous",
+            "is this college good", "is aiems coed", "co educational",
             "aiems status", "aiems profile", "college profile", "clg profile",
             "amruta institute", "aeims", "aiems", "about college",
         ),
-        forbidden_keywords=("b.e", "btech", "mba", "mtech", "diploma", "fee", "hostel", "library", "bus", "placement", "intake"),
+        forbidden_keywords=("b.e", "btech", "mba", "mtech", "diploma", "fee", "hostel", "library", "bus", "placement", "intake", "located", "location", "address", "where", "contact", "phone", "email", "number"),
     ),
     QAEntry(
         topic_id="bvvs_trust",
@@ -99,9 +125,11 @@ QUESTION_BANK: tuple[QAEntry, ...] = (
         ),
         questions=(
             "affiliation", "affiliated to", "which university", "is aiems vtu",
+            "is this vtu affiliated", "is it vtu affiliated", "is this college vtu affiliated",
             "vtu affiliated", "approved by", "aicte approved", "is aiems aicte approved",
-            "government approved", "approvals", "university affiliation", "vtu", "aicte",
-            "dte karnataka", "is it autonomous", "autonomous or vtu",
+            "is it aicte approved", "is this aicte approved", "government approved",
+            "approvals", "university affiliation", "vtu", "aicte", "under vtu",
+            "dte karnataka", "is it autonomous", "autonomous or vtu", "is vtu affiliated",
         ),
     ),
     QAEntry(
@@ -225,11 +253,17 @@ QUESTION_BANK: tuple[QAEntry, ...] = (
         source_url="https://aiems.edu.in/computer-science-and-engineering/",
         category="Academics",
         answer=(
-            "AIEMS offers these programmes:\n"
-            "- B.E. (4 years): CSE, AI & ML, ISE, ECE, Mechanical, and Civil Engineering.\n"
-            "- Postgraduate (2 years): MBA (Marketing, HR, Finance, Business Analytics), M.Tech in CSE (AI & ML), and M.Tech in VLSI Design & Embedded Systems.\n"
-            "- Diploma / Polytechnic (3 years): Civil, CSE, ECE, and Mechanical Engineering.\n"
-            "- Research: Ph.D and M.Sc by Research in Computer Science, Civil, ECE, and Physics."
+            "**AIEMS Programmes**\n\n"
+            "**B.E. (4 years)**\n"
+            "- CSE, AI & ML, ISE, ECE, Mechanical, and Civil Engineering\n\n"
+            "**Postgraduate (2 years)**\n"
+            "- MBA (Marketing, HR, Finance, Business Analytics)\n"
+            "- M.Tech in CSE (AI & ML)\n"
+            "- M.Tech in VLSI Design & Embedded Systems\n\n"
+            "**Diploma / Polytechnic (3 years)**\n"
+            "- Civil, CSE, ECE, and Mechanical Engineering\n\n"
+            "**Research**\n"
+            "- Ph.D and M.Sc by Research in Computer Science, Civil, ECE, and Physics"
         ),
         questions=(
             "courses", "all courses", "courses offered", "what courses does aiems offer",
@@ -248,14 +282,17 @@ QUESTION_BANK: tuple[QAEntry, ...] = (
         source_url="https://aiems.edu.in/computer-science-and-engineering/",
         category="Academics",
         answer=(
-            "AIEMS offers 4-year B.E. programmes affiliated to VTU and approved by AICTE (KCET code E168, COMEDK code E203):\n"
-            "- Computer Science & Engineering (CSE) — 120 seats\n"
-            "- Artificial Intelligence & Machine Learning (AIML) — 120 seats\n"
-            "- Electronics & Communication Engineering (ECE) — 60 seats\n"
-            "- Information Science & Engineering (ISE) — 60 seats\n"
-            "- Mechanical Engineering (ME) — 30 seats\n"
-            "- Civil Engineering (CE) — 30 seats\n"
-            "The stated B.E. college fee is Rs 1,21,610. Admission is via KCET (45%), COMEDK (30%), or Management quota (25%)."
+            "**B.E. Programmes (4 years · VTU · AICTE)**\n"
+            "KCET Code: **E168**  ·  COMEDK Code: **E203**\n\n"
+            "- **CSE:** 120 seats\n"
+            "- **AI & ML:** 120 seats\n"
+            "- **ECE:** 60 seats\n"
+            "- **ISE:** 60 seats\n"
+            "- **Mechanical:** 30 seats\n"
+            "- **Civil:** 30 seats\n\n"
+            "**Fee & Admission Routes**\n"
+            "- College fee: **Rs 1,21,610**\n"
+            "- Seats: KCET (45%), COMEDK (30%), Management (25%)"
         ),
         questions=(
             "be", "b.e", "b.e.", "b.e details", "be details", "b e details", "b.e info",
@@ -288,7 +325,7 @@ QUESTION_BANK: tuple[QAEntry, ...] = (
             "intake for cse", "approved intake cse", "cse seat count", "cse capacity",
             "computer science intake", "cs intake", "cs seats",
         ),
-        forbidden_keywords=("fee", "fees", "cost", "tuition", "mtech", "m.tech", "diploma", "cutoff", "cutoffs", "cut off", "rank", "ranks", "closing", "eligibility", "eligible", "criteria", "options", "2 lakh", "200000"),
+        forbidden_keywords=("fee", "fees", "cost", "tuition", "mtech", "m.tech", "diploma", "cutoff", "cutoffs", "cut off", "rank", "ranks", "closing", "eligibility", "eligible", "criteria", "options", "2 lakh", "200000", "faculty", "faculties", "teacher", "teachers", "professor", "professors", "staff", "hod", "mahantesh", "sridhara", "chhaya"),
     ),
     QAEntry(
         topic_id="aiml_details",
@@ -308,7 +345,7 @@ QUESTION_BANK: tuple[QAEntry, ...] = (
             "intake for aiml", "am intake", "ai ml intake", "ai intake", "ai seats",
             "b.e aiml", "be aiml", "ai & ml",
         ),
-        forbidden_keywords=("fee", "fees", "cost", "tuition", "mtech", "m.tech", "cutoff", "cutoffs", "cut off", "rank", "ranks", "closing", "eligibility", "eligible", "criteria", "options", "2 lakh", "200000"),
+        forbidden_keywords=("fee", "fees", "cost", "tuition", "mtech", "m.tech", "cutoff", "cutoffs", "cut off", "rank", "ranks", "closing", "eligibility", "eligible", "criteria", "options", "2 lakh", "200000", "faculty", "faculties", "teacher", "teachers", "professor", "professors", "asst", "assistant", "staff", "hod", "non teaching", "non-teaching", "lab instructor", "foreman", "attender"),
     ),
     QAEntry(
         topic_id="ise_details",
@@ -321,13 +358,13 @@ QUESTION_BANK: tuple[QAEntry, ...] = (
             "The department is headed by Dr. B.I.D. Kumar (Professor & HOD). The stated B.E. college fee is Rs 1,21,610."
         ),
         questions=(
-            "ise", "ise details", "ise info", "is", "information science",
+            "ise", "ise details", "ise info", "is branch", "is dept", "information science",
             "information science details", "about ise", "abt ise", "tell me about ise",
             "ise branch", "ise course", "ise department", "ise intake", "ise seats",
             "how many seats in ise", "intake of ise", "intake for ise", "b.e ise", "be ise",
-            "ise hod", "who is ise hod", "bid kumar",
+            
         ),
-        forbidden_keywords=("fee", "fees", "cost", "tuition", "cutoff", "cutoffs", "cut off", "rank", "ranks", "closing", "eligibility", "eligible", "criteria", "options", "2 lakh", "200000"),
+        forbidden_keywords=("fee", "fees", "cost", "tuition", "cutoff", "cutoffs", "cut off", "rank", "ranks", "closing", "eligibility", "eligible", "criteria", "options", "2 lakh", "200000", "faculty", "faculties", "teacher", "teachers", "professor", "professors", "asst", "assistant", "staff", "hod", "non teaching", "non-teaching", "lab instructor", "foreman", "attender"),
     ),
     QAEntry(
         topic_id="ece_details",
@@ -346,7 +383,7 @@ QUESTION_BANK: tuple[QAEntry, ...] = (
             "ece intake", "ece seats", "how many seats in ece", "intake of ece",
             "intake for ece", "ec intake", "b.e ece", "be ece",
         ),
-        forbidden_keywords=("fee", "fees", "cost", "tuition", "diploma", "mtech", "m.tech", "cutoff", "cutoffs", "cut off", "rank", "ranks", "closing", "eligibility", "eligible", "criteria", "options", "2 lakh", "200000"),
+        forbidden_keywords=("fee", "fees", "cost", "tuition", "diploma", "mtech", "m.tech", "cutoff", "cutoffs", "cut off", "rank", "ranks", "closing", "eligibility", "eligible", "criteria", "options", "2 lakh", "200000", "faculty", "faculties", "teacher", "teachers", "professor", "professors", "asst", "assistant", "staff", "hod", "non teaching", "non-teaching", "lab instructor", "foreman", "attender"),
     ),
     QAEntry(
         topic_id="mech_details",
@@ -364,10 +401,10 @@ QUESTION_BANK: tuple[QAEntry, ...] = (
             "mech info", "me details", "about mech", "abt mech", "tell me about mechanical",
             "mech branch", "mech course", "mech department", "mech intake", "mech seats",
             "mechanical intake", "how many seats in mech", "intake of mech", "intake for mech",
-            "me intake", "b.e mech", "be mech", "mech hod", "who is mech hod",
-            "rajeshwar kadadevaramath",
+            "me intake", "b.e mech", "be mech", 
+            
         ),
-        forbidden_keywords=("fee", "fees", "cost", "tuition", "diploma", "cutoff", "cutoffs", "cut off", "rank", "ranks", "closing", "eligibility", "eligible", "criteria", "options", "2 lakh", "200000"),
+        forbidden_keywords=("fee", "fees", "cost", "tuition", "diploma", "cutoff", "cutoffs", "cut off", "rank", "ranks", "closing", "eligibility", "eligible", "criteria", "options", "2 lakh", "200000", "faculty", "faculties", "teacher", "teachers", "professor", "professors", "asst", "assistant", "staff", "hod", "non teaching", "non-teaching", "lab instructor", "foreman", "attender"),
     ),
     QAEntry(
         topic_id="civil_details",
@@ -385,10 +422,10 @@ QUESTION_BANK: tuple[QAEntry, ...] = (
             "ce details", "about civil", "abt civil", "tell me about civil",
             "civil branch", "civil course", "civil department", "civil intake",
             "civil seats", "how many seats in civil", "intake of civil", "intake for civil",
-            "ce intake", "b.e civil", "be civil", "civil hod", "who is civil hod",
-            "akshata mulgund", "akshata anand mulgund",
+            "ce intake", "b.e civil", "be civil", 
+            
         ),
-        forbidden_keywords=("fee", "fees", "cost", "tuition", "diploma", "cutoff", "cutoffs", "cut off", "rank", "ranks", "closing", "eligibility", "eligible", "criteria", "options", "2 lakh", "200000"),
+        forbidden_keywords=("fee", "fees", "cost", "tuition", "diploma", "cutoff", "cutoffs", "cut off", "rank", "ranks", "closing", "eligibility", "eligible", "criteria", "options", "2 lakh", "200000", "faculty", "faculties", "teacher", "teachers", "professor", "professors", "asst", "assistant", "staff", "hod", "non teaching", "non-teaching", "lab instructor", "foreman", "attender"),
     ),
     QAEntry(
         topic_id="mba_details",
@@ -613,11 +650,14 @@ QUESTION_BANK: tuple[QAEntry, ...] = (
         source_url="https://aiems.edu.in/admissions/",
         category="Admissions",
         answer=(
-            "2026-27 applications are open at https://aiems.in8.nopaperforms.com/.\n"
-            "- B.E. seats: KCET (45%), COMEDK (30%), Management quota (25%).\n"
-            "- MBA seats: KCET / PGCET (50%), Management quota (50%) — PGCET and KMAT accepted.\n"
-            "For B.E./MBA admissions, call +91 9036568150 or +91 9141201831. "
-            "For Diploma admissions, call +91 9141201834."
+            "**2026–27 Applications Are Open**\n"
+            "Apply online: https://aiems.in8.nopaperforms.com/\n\n"
+            "**Seat Matrix**\n"
+            "- **B.E.:** KCET (45%), COMEDK (30%), Management (25%)\n"
+            "- **MBA:** KCET / PGCET (50%), Management (50%) — PGCET & KMAT accepted\n\n"
+            "**Admission Contacts**\n"
+            "- **B.E. & MBA:** +91 9036568150, +91 9141201831\n"
+            "- **Diploma:** +91 9141201834"
         ),
         questions=(
             "admission", "admissions", "admsn", "adm", "how to apply", "apply",
@@ -637,10 +677,15 @@ QUESTION_BANK: tuple[QAEntry, ...] = (
         source_url="https://aiems.edu.in/admissions/",
         category="Admissions",
         answer=(
-            "For B.E. admission (including CSE, AI & ML, ISE, ECE, Mechanical, and Civil):\n"
-            "- Pass 2nd PUC / Class 12 with English, plus Physics and Mathematics as compulsory subjects and one optional subject (Chemistry, Computer Science, Electronics, Bio-Tech, or Biology).\n"
-            "- Minimum 45% aggregate in optional subjects for General category (40% for Karnataka SC, ST, and OBC categories).\n"
-            "- Seats are filled via KCET (45%, code E168), COMEDK UGET (30%, code E203), or Management Quota (25%)."
+            "**B.E. Eligibility Criteria**\n"
+            "Applies to CSE, AI & ML, ISE, ECE, Mechanical & Civil:\n\n"
+            "- Pass **2nd PUC / Class 12** with English.\n"
+            "- **Physics & Mathematics** compulsory + one optional (Chemistry, CS, Electronics, Bio-Tech, or Biology).\n"
+            "- Minimum **45%** aggregate for General (**40%** for Karnataka SC/ST/OBC).\n\n"
+            "**Admission Routes**\n"
+            "- KCET (45%, code **E168**)\n"
+            "- COMEDK UGET (30%, code **E203**)\n"
+            "- Management Quota (25%)"
         ),
         questions=(
             "eligibility", "eligibility criteria", "what is the eligibility", "how about the eligibility",
@@ -722,14 +767,17 @@ QUESTION_BANK: tuple[QAEntry, ...] = (
         source_url="https://cetonline.karnataka.gov.in/kea/",
         category="Admissions",
         answer=(
-            "Here are the published General Merit (GM) closing ranks for B.E. Computer Science & Engineering (CSE) at AIEMS "
-            "(compiled from KEA/COMEDK counselling trackers — confirm final figures on cetonline.karnataka.gov.in):\n"
-            "- KCET 2025 (code E168): ~71,980 (Round 1), ~1,03,159 (Round 2), ~2,28,555 (Final / Round 3).\n"
-            "- KCET 2026 (provisional up to Round 2): ~1,46,117.\n"
-            "- KCET 2024 Round 1 reference: ~83,253.\n"
-            "- COMEDK (code E203): ~1,10,891 (2025 final) | ~88,961 R1 to ~1,00,080 final (2024).\n"
-            "If your rank is around 2,00,000, CSE was within reach in KCET 2025's final round, though it closed earlier in Round 1/2. "
-            "Other strong options include AI & ML, ISE, ECE, Mechanical, Civil, waiting for extended rounds, COMEDK, or Management Quota."
+            "**B.E. CSE Closing Ranks (General Merit)**\n\n"
+            "**KCET (Code E168)**\n"
+            "- **2025:** ~71,980 (R1) → ~1,03,159 (R2) → **~2,28,555 (Final)**\n"
+            "- **2026 (prov. R2):** ~1,46,117\n"
+            "- **2024 (R1 ref.):** ~83,253\n\n"
+            "**COMEDK (Code E203)**\n"
+            "- **2025 Final:** ~1,10,891\n"
+            "- **2024:** ~88,961 (R1) → ~1,00,080 (Final)\n\n"
+            "**If your rank is around 2,00,000**\n"
+            "CSE closed past 2,00,000 in KCET 2025's final round. Other options include AI & ML, ISE, ECE, Mechanical, Civil, extended rounds, COMEDK, or Management Quota.\n\n"
+            "Confirm official lists: https://cetonline.karnataka.gov.in/kea/"
         ),
         questions=(
             "cse cutoff", "cs cutoff", "cse cut off", "cs cut off", "cse kcet cutoff",
@@ -752,10 +800,21 @@ QUESTION_BANK: tuple[QAEntry, ...] = (
         source_url="https://cetonline.karnataka.gov.in/kea/",
         category="Admissions",
         answer=(
-            "Here are the published KCET General Merit (GM) closing ranks for AIEMS (KEA code E168, from KEA trackers like Shiksha/KeyExamDates/EdCore):\n"
-            "- KCET 2025: CSE ~2,28,555 (R1 ~71,980 | R2 ~1,03,159), AI & ML ~2,60,927 (R1 ~60,921), ISE ~2,13,400 (R1 ~84,404), ECE ~2,41,429 (R1 ~83,009), Mechanical ~1,44,054 (R1), Civil ~1,41,360 (R1).\n"
-            "- KCET 2026 (provisional up to R2): AI & ML ~1,29,645, CSE ~1,46,117, ECE ~1,81,665, Mechanical ~2,58,028, Civil ~2,73,184.\n"
-            "Reserved categories (2A, 2B, 3A, 3B, SC, ST, Rural/HK) vary by round — verify exact lists on cetonline.karnataka.gov.in."
+            "**KCET Closing Ranks — Code E168 (GM)**\n\n"
+            "**KCET 2025**\n"
+            "- **CSE:** ~2,28,555 *(R1 ~71,980 · R2 ~1,03,159)*\n"
+            "- **AI & ML:** ~2,60,927 *(R1 ~60,921)*\n"
+            "- **ISE:** ~2,13,400 *(R1 ~84,404)*\n"
+            "- **ECE:** ~2,41,429 *(R1 ~83,009)*\n"
+            "- **Mechanical:** ~1,44,054 *(R1)*\n"
+            "- **Civil:** ~1,41,360 *(R1)*\n\n"
+            "**KCET 2026 (Provisional up to R2)**\n"
+            "- **AI & ML:** ~1,29,645\n"
+            "- **CSE:** ~1,46,117\n"
+            "- **ECE:** ~1,81,665\n"
+            "- **Mechanical:** ~2,58,028\n"
+            "- **Civil:** ~2,73,184\n\n"
+            "Verify category-wise lists: https://cetonline.karnataka.gov.in/kea/"
         ),
         questions=(
             "kcet cutoff", "kcet cut off", "cutoff", "cut off", "cutoffs", "cutoff rank",
@@ -774,10 +833,14 @@ QUESTION_BANK: tuple[QAEntry, ...] = (
         source_url="https://www.comedk.org/",
         category="Admissions",
         answer=(
-            "Published COMEDK 2025 General Merit closing ranks for AIEMS (code E203, from Careers360/Collegedunia):\n"
-            "- CSE: ~1,10,891 (2024: ~88,961 R1 to ~1,00,080 final)\n"
-            "- ECE: ~1,03,927 | Mechanical: ~87,491 | AI & ML: ~81,494 | Civil: ~81,346 (trend) | ISE: ~74,414.\n"
-            "Check official round-wise PDFs at https://www.comedk.org/."
+            "**COMEDK 2025 Closing Ranks — Code E203 (GM)**\n\n"
+            "- **CSE:** ~1,10,891 *(2024: ~88,961 R1 → ~1,00,080 final)*\n"
+            "- **ECE:** ~1,03,927\n"
+            "- **Mechanical:** ~87,491\n"
+            "- **AI & ML:** ~81,494\n"
+            "- **Civil:** ~81,346 *(trend estimate)*\n"
+            "- **ISE:** ~74,414\n\n"
+            "Official PDFs: https://www.comedk.org/"
         ),
         questions=(
             "comedk cutoff", "comedk cut off", "comedk rank", "comedk cse cutoff",
@@ -807,13 +870,16 @@ QUESTION_BANK: tuple[QAEntry, ...] = (
         source_url="https://aiems.edu.in/admissions/",
         category="Admissions",
         answer=(
-            "With a KCET rank around 2,00,000, here is how AIEMS (code E168, GM) compares:\n"
-            "- In KCET 2025's final round, CSE (~2,28,555), AI & ML (~2,60,927), ISE (~2,13,400), and ECE (~2,41,429) all closed past 2,00,000.\n"
-            "- In KCET 2026 provisional R1/R2 data, CSE closed earlier (~1,46,117), AI & ML (~1,29,645), and ECE (~1,81,665), while Mechanical (~2,58,028) and Civil (~2,73,184) stayed open past 2,00,000.\n"
-            "Your other options if CSE closes before your rank:\n"
-            "- Wait for Round 2 or Extended Round (Round 3), when cutoffs widen sharply.\n"
-            "- Keep AI & ML, ISE, ECE, Mechanical, and Civil in your KEA option entry.\n"
-            "- Check reserved/Rural/HK categories, COMEDK (code E203), Management Quota (call +91 9036568150 / +91 9141201831), or Diploma + DCET lateral entry."
+            "**Options Around a 2,00,000 KCET Rank (Code E168 · GM)**\n\n"
+            "**KCET 2025 Final Round**\n"
+            "- CSE (**~2,28,555**), AI & ML (**~2,60,927**), ISE (**~2,13,400**), and ECE (**~2,41,429**) all closed past 2,00,000.\n\n"
+            "**KCET 2026 (Provisional R1/R2)**\n"
+            "- Mechanical (**~2,58,028**) and Civil (**~2,73,184**) stayed open past 2,00,000.\n\n"
+            "**Other Pathways**\n"
+            "- Wait for **Round 2 / Extended Round (R3)**.\n"
+            "- Keep AI & ML, ISE, ECE, Mechanical, and Civil in option entry.\n"
+            "- Check reserved/Rural/HK categories, **COMEDK (E203)**, or **Management Quota** (+91 9036568150, +91 9141201831).\n"
+            "- Consider **Diploma + DCET** lateral entry into 2nd year B.E."
         ),
         questions=(
             "2 lakh rank", "2,00,000 rank", "200000 rank", "my rank is 2 lakh",
@@ -844,8 +910,10 @@ QUESTION_BANK: tuple[QAEntry, ...] = (
             "financial aid", "ssp", "nsp", "karnataka scholarship", "sc st scholarship",
             "obc scholarship", "merit scholarship", "fee waiver", "concession",
             "income limit", "ssp portal", "nsp portal", "loan", "scholarship details",
-            "is scholarship available", "how to apply for scholarship",
+            "is scholarship available", "are there any scholarships", "how to apply for scholarship",
+            "any scholarship", "scholarships available",
         ),
+        forbidden_keywords=("located", "location", "address", "where is", "which state", "in karnataka", "in bengaluru", "in bangalore", "bidadi"),
     ),
 
     # ── 4. HOSTEL & CAMPUS FACILITIES ──────────────────────────────────────────
@@ -856,11 +924,12 @@ QUESTION_BANK: tuple[QAEntry, ...] = (
         source_url="https://aiems.edu.in/hostel/",
         category="Hostel",
         answer=(
-            "Yes, AIEMS has separate on-campus boys' and girls' hostels with 24/7 security:\n"
-            "- Capacity: about 93 students (girls) and 110 students (boys).\n"
-            "- Rooms: 3-sharing or 5-sharing with attached bathrooms and lift facility.\n"
-            "- Furnishings: single bed, study table, wardrobe, book rack, lighting, electrical and computer points.\n"
-            "- Also includes a common study area, indoor play area, and caretaker room on each floor."
+            "**On-Campus Hostels (24/7 Security)**\n"
+            "Separate buildings for boys and girls.\n\n"
+            "- **Capacity:** ~93 girls  ·  ~110 boys\n"
+            "- **Rooms:** 3-sharing & 5-sharing with attached bathrooms and lift\n"
+            "- **Furnishings:** Single bed, study table, wardrobe, book rack, lighting, power & computer points\n"
+            "- **Extras:** Common study area, indoor play area, and caretaker room on each floor"
         ),
         questions=(
             "hostel", "hstl", "hostl", "hostel details", "hostel info", "hostel facilities",
@@ -973,8 +1042,10 @@ QUESTION_BANK: tuple[QAEntry, ...] = (
         source_url="https://aiems.edu.in/library/",
         category="Library",
         answer=(
-            "The librarian is Mr. Sangayya S Hiremath. You can reach him at "
-            "+91 9986676800, +91 7676922581, or librarian@aiems.edu.in."
+            "**Librarian Contact**\n"
+            "- **Name:** Mr. Sangayya S Hiremath\n"
+            "- **Phone:** +91 9986676800, +91 7676922581\n"
+            "- **Email:** librarian@aiems.edu.in"
         ),
         questions=(
             "librarian", "who is the librarian", "librarian name", "librarian contact",
@@ -989,10 +1060,16 @@ QUESTION_BANK: tuple[QAEntry, ...] = (
         source_url="https://aiems.edu.in/library/",
         category="Library",
         answer=(
-            "The AIEMS central library runs on Koha software with barcoded ID cards and an "
-            "in-campus OPAC catalogue (open Monday to Saturday, 9:00 am to 7:00 pm).\n"
-            "- Collection: 3,520 titles, 22,746 volumes, 14 print journals, 5 magazines, 1,081 CDs/DVDs, 200 student projects, 10 newspapers, VTU question papers (since 2018), and an SC/ST Book Bank.\n"
-            "- E-resources: about 12,499 e-journals, 1,800 conference proceedings (IEEE, Springer, ScienceDirect, etc.), 44,134 e-books, plus NDLI and SWAYAM-NPTEL."
+            "**Central Library (Koha Automated)**\n"
+            "Open Monday to Saturday, **9:00 am – 7:00 pm**\n\n"
+            "**Print Collection**\n"
+            "- 3,520 titles  ·  22,746 volumes\n"
+            "- 14 print journals, 5 magazines, 10 newspapers\n"
+            "- 1,081 CDs/DVDs, 200 student projects, VTU papers (since 2018), SC/ST Book Bank\n\n"
+            "**E-Resources**\n"
+            "- ~12,499 e-journals  ·  44,134 e-books\n"
+            "- 1,800 conference proceedings (IEEE, Springer, ScienceDirect)\n"
+            "- NDLI & SWAYAM-NPTEL access"
         ),
         questions=(
             "library", "lib", "libry", "library details", "library info", "about library",
@@ -1011,11 +1088,14 @@ QUESTION_BANK: tuple[QAEntry, ...] = (
         source_url="https://aiems.edu.in/transportation/",
         category="Transportation",
         answer=(
-            "AIEMS runs buses on eight routes covering up to about 50 km, including Ramanagara, "
-            "Channapatna, JP Nagar, Jayanagar, Kanakapura, Jalahalli, Sunkadakatte, Banashankari, "
-            "Vijayanagar, Basaveshwaranagar, Rajajinagar, Kengeri, and Rajarajeshwari Nagar.\n"
-            "There is also a regular shuttle from Bidadi Cross (free from Bidadi to the college), "
-            "and charges vary by distance and stop."
+            "**College Bus & Shuttle**\n"
+            "8 routes covering up to **50 km** around Bengaluru & Ramanagara.\n\n"
+            "**Key Stops**\n"
+            "- Ramanagara, Channapatna, Kanakapura, Kengeri\n"
+            "- JP Nagar, Jayanagar, Banashankari, Rajarajeshwari Nagar\n"
+            "- Vijayanagar, Basaveshwaranagar, Rajajinagar, Jalahalli, Sunkadakatte\n\n"
+            "**Bidadi Shuttle**\n"
+            "- Regular shuttle from Bidadi Cross (**free** from Bidadi to campus). Fees vary by stop."
         ),
         questions=(
             "transport", "transportation", "trnsprt", "bus", "buses", "buss",
@@ -1036,11 +1116,13 @@ QUESTION_BANK: tuple[QAEntry, ...] = (
         source_url="https://aiems.edu.in/training-placements/",
         category="Placements",
         answer=(
-            "AIEMS reports more than 82% placements, supported by strong industry collaborations "
-            "(27+ MoUs on the home page) and memberships in BITES, BIA (Bidadi Industries Association), "
-            "AICTE Internshala, and VTU CPC. Most placed offers fall around Rs 2.4 to 4.0 LPA, with "
-            "top MBA offers reaching Rs 13–13.36 LPA (Jaro Education) and Rs 7.3–7.5 LPA in B.E. CSE "
-            "(TCS, Manhattan Associates)."
+            "**Placements Overview**\n"
+            "- **Placement Rate:** More than 82%\n"
+            "- **Industry Connect:** 27+ MoUs *(BITES, BIA, AICTE Internshala, VTU CPC)*\n"
+            "- **Most Offers:** Rs 2.4 – 4.0 LPA\n\n"
+            "**Highlighted Offers**\n"
+            "- **MBA:** Rs 13.36 LPA *(Jaro Education)*\n"
+            "- **B.E. CSE:** Rs 7.30 – 7.50 LPA *(TCS, Manhattan Associates)*"
         ),
         questions=(
             "placements", "placement", "plcmnt", "plcmnts", "tell me about placements",
@@ -1072,9 +1154,13 @@ QUESTION_BANK: tuple[QAEntry, ...] = (
         source_url="https://aiems.edu.in/training-placements/",
         category="Placements",
         answer=(
-            "Reported offers typically range around Rs 2.4 to 4.0 LPA for most roles, "
-            "with MBA offers listed at Rs 4–6 LPA (Pursuit Future Technologies) and up to Rs 13.36 LPA (Jaro Education). "
-            "Highlighted B.E. CSE alumni offers include Rs 7.50 LPA (Manhattan Associates) and Rs 7.30 LPA (TCS)."
+            "**Reported Placement Packages**\n\n"
+            "- **Most Roles:** Rs 2.4 – 4.0 LPA\n"
+            "- **MBA Offers:** Rs 4 – 6 LPA *(Pursuit Future Technologies)*\n"
+            "- **Highest MBA Offer:** Rs 13.36 LPA *(Jaro Education)*\n\n"
+            "**Highlighted B.E. CSE Alumni Offers**\n"
+            "- **Manhattan Associates:** Rs 7.50 LPA\n"
+            "- **TCS:** Rs 7.30 LPA"
         ),
         questions=(
             "package", "packages", "pkg", "avg package", "average package", "highest package",
@@ -1089,10 +1175,11 @@ QUESTION_BANK: tuple[QAEntry, ...] = (
         source_url="https://aiems.edu.in/training-placements/",
         category="Placements",
         answer=(
-            "Recruiters in 2025 drives include TCS, Infosys, Accenture, Capgemini, BEL, "
-            "TVS Electronics, Cognizant, Zoho, Vodafone Services, IndiaMART, Lenskart, Asian Paints, "
-            "and Quess Corp. Earlier drives (2022–2024) included Wipro, HCL, IBM, Tech Mahindra, "
-            "Virtusa, Genpact, L&T, Akamai, Engineers India Limited, and Shree Cement."
+            "**Key Recruiters — 2025 Drives**\n"
+            "- **IT & Tech:** TCS, Infosys, Accenture, Capgemini, Cognizant, Zoho\n"
+            "- **Core & Others:** BEL, TVS Electronics, Vodafone Services, IndiaMART, Lenskart, Asian Paints, Quess Corp\n\n"
+            "**Earlier Drives (2022–2024)**\n"
+            "- Wipro, HCL, IBM, Tech Mahindra, Virtusa, Genpact, L&T, Akamai, Engineers India Limited, Shree Cement"
         ),
         questions=(
             "recruiters", "companies", "top recruiters", "which companies visit",
@@ -1108,10 +1195,12 @@ QUESTION_BANK: tuple[QAEntry, ...] = (
         source_url="https://aiems.edu.in/training-placements/",
         category="Placements",
         answer=(
-            "AIEMS offers employability training including Path2Math, Zero to Java, verbal and "
-            "technical aptitude (Seventh Sense), ACE – Essentials of English, branch-specific "
-            "training for ECE/Mechanical/Civil, GATE/UPSC/KPSC/AFCAT seminars, study abroad guidance, "
-            "and collaborations with Q Spiders, ATAS, Yuvamytr EdTech, and EGC LLP."
+            "**Skill & Employability Programmes**\n\n"
+            "- **Technical & Aptitude:** Path2Math, Zero to Java, Seventh Sense *(verbal & technical)*\n"
+            "- **Communication:** ACE – Essentials of English *(B.E. & MBA)*\n"
+            "- **Core Branches:** Branch-specific training for ECE, Mechanical, and Civil\n"
+            "- **Career & Exams:** GATE, UPSC, KPSC, AFCAT/CDS seminars & study-abroad guidance\n"
+            "- **Training Partners:** Q Spiders, ATAS, Yuvamytr EdTech, EGC LLP"
         ),
         questions=(
             "skill programmes", "skill programs", "training", "placement training",
@@ -1129,8 +1218,14 @@ QUESTION_BANK: tuple[QAEntry, ...] = (
         source_url="https://aiems.edu.in/principals-message/",
         category="Contact",
         answer=(
-            "The Principal for B.E. and MBA is Dr. Santosh M Muranal (+91 9036568150, +91 9141201831, principal@aiems.edu.in).\n"
-            "The Principal of AIEMS Polytechnic (Diploma) is Prof. Kari Ramakrishna (+91 9141201834, aiemspolytechnic@gmail.com)."
+            "**B.E. & MBA Principal**\n"
+            "- **Name:** Dr. Santosh M Muranal\n"
+            "- **Phone:** +91 9036568150, +91 9141201831\n"
+            "- **Email:** principal@aiems.edu.in\n\n"
+            "**Polytechnic (Diploma) Principal**\n"
+            "- **Name:** Prof. Kari Ramakrishna\n"
+            "- **Phone:** +91 9141201834\n"
+            "- **Email:** aiemspolytechnic@gmail.com"
         ),
         questions=(
             "principal", "who is the principal", "princi", "prncpl", "principal name",
@@ -1139,21 +1234,1114 @@ QUESTION_BANK: tuple[QAEntry, ...] = (
         ),
     ),
     QAEntry(
+        topic_id="dean_academics",
+        title="Dean of Academics — AIEMS",
+        source_file="location_and_contact.txt",
+        source_url="https://aiems.edu.in/wp-content/uploads/2025/09/Iqac-composition-25-27.pdf",
+        category="Contact",
+        answer=(
+            "**Dean of Academics**\n\n"
+            "- **Dr. Rajeshwar S. Kadadevaramath** — Dean of Academics & HOD, Mechanical Engineering *(M.E, Ph.D)*\n"
+            "- **Email:** dean@aiems.edu.in\n"
+            "- **Department Email:** hodme@aiems.edu.in\n"
+            "- **Office Hours:** Mon – Fri, 9:00 am – 5:00 pm"
+        ),
+        questions=(
+            "dean", "dean of academics", "dean academics", "who is the dean",
+            "who is dean of academics", "academic dean", "academics dean",
+            "aiems dean", "dean email", "dean contact", "dean details",
+            "dean info", "who is dean", "dean name", "dean@aiems.edu.in",
+        ),
+    ),
+    QAEntry(
+        topic_id="cse_hod",
+        title="CSE Department Faculty, HOD & Non-Teaching Staff",
+        source_file="cse_faculty.txt",
+        source_url="https://aiems.edu.in/computer-science-and-engineering/faculty/",
+        category="Academics",
+        answer=(
+            "**CSE Department Head (HOD)**\n"
+            "- **Name:** Dr. Mahantesh Mathapati *(Professor & HOD)*\n"
+            "- **Qualification:** B.E, M.Tech, Ph.D\n"
+            "- **Email:** hodcse@aiems.edu.in\n"
+            "- **Office Hours:** Mon – Fri, 9:00 am – 5:00 pm"
+        ),
+        questions=(
+            'cse hod',
+            'cs hod',
+            'who is cse hod',
+            'hod of cse',
+            'hod of computer science',
+            'computer science hod',
+            'cse head',
+            'cse department head',
+            'cse hod contact',
+            'cse hod phone',
+            'cse hod email',
+            'hodcse',
+            'mahantesh mathapati',
+            'dr mahantesh mathapati',
+            'cse dept contact',
+        ),
+        forbidden_keywords=("aiml", "ai ml", "ai&ml", "artificial intelligence", "machine learning", "civil", "ece", "electronics", "ise", "information science", "mech", "mechanical"),
+    ),
+    QAEntry(
+        topic_id="cse_assistant_professors",
+        title="CSE Department Faculty, HOD & Non-Teaching Staff",
+        source_file="cse_faculty.txt",
+        source_url="https://aiems.edu.in/computer-science-and-engineering/faculty/",
+        category="Academics",
+        answer=(
+            "**CSE Department — Assistant Professors (13)**\n"
+            "\n"
+            "- **Mr. Srinivasa R** — Assistant Professor *(B.E, M.Tech)*\n"
+            "- **Mr. Anil Kumar K** — Assistant Professor *(B.E, M.Tech, (Ph.D))*\n"
+            "- **Mrs. Kavya B K** — Assistant Professor *(B.E, M.Tech, (Ph.D))*\n"
+            "- **Mr. Manjunatha T N** — Assistant Professor *(B.E, M.Tech, (Ph.D))*\n"
+            "- **Mr. Saravana M K** — Assistant Professor *(B.E, M.Tech, (Ph.D))*\n"
+            "- **Mrs. Jayashree** — Assistant Professor *(B.E, M.Tech, (Ph.D))*\n"
+            "- **Mrs. Shruthi M H** — Assistant Professor *(B.E, M.Tech)*\n"
+            "- **Mr. Binly Das** — Assistant Professor *(B.E, M.Tech)*\n"
+            "- **Mr. Sumantra Dutta** — Assistant Professor *(B.E, M.Tech)*\n"
+            "- **Ms. Priyanka** — Assistant Professor *(B.E, M.Tech)*\n"
+            "- **Mr. Nayan Das** — Assistant Professor *(B.E, M.Tech)*\n"
+            "- **Ms. Nirmitha S** — Assistant Professor *(B.E, M.Tech)*\n"
+            "- **Ms. Nayana R** — Assistant Professor *(B.E, M.Tech)*"
+        ),
+        questions=(
+            'asst professors',
+            'asst professor',
+            'asst prof',
+            'asst profs',
+            'assistant professors',
+            'assistant professor',
+            'assistant faculty',
+            'cse asst professors',
+            'cse assistant professors',
+            'cse asst prof',
+            'cs assistant professors',
+            'cs asst professors',
+            'list of assistant professors',
+            'who are the assistant professors',
+            'assistant professors in cse',
+            'assist prof',
+            'assistant prof',
+        ),
+        forbidden_keywords=("aiml", "ai ml", "ai&ml", "artificial intelligence", "machine learning", "civil", "ece", "electronics", "ise", "information science", "mech", "mechanical"),
+    ),
+    QAEntry(
+        topic_id="cse_professors",
+        title="CSE Department Faculty, HOD & Non-Teaching Staff",
+        source_file="cse_faculty.txt",
+        source_url="https://aiems.edu.in/computer-science-and-engineering/faculty/",
+        category="Academics",
+        answer=(
+            "**CSE Department — Professors (3)**\n"
+            "\n"
+            "- **Dr. Mahantesh Mathapati** — Professor & HOD *(B.E, M.Tech, Ph.D)*\n"
+            "- **Dr. Sridhara S B** — Professor *(B.E, M.Tech, Ph.D, MISTE)*\n"
+            "- **Dr. Chhaya S Dule** — Professor *(B.E, M.Tech, Ph.D, PDF)*"
+        ),
+        questions=(
+            'professors',
+            'professor',
+            'cse professors',
+            'cs professors',
+            'list of professors',
+            'who are the professors',
+            'senior professors',
+            'dr professors',
+            'professors in cse',
+            'phd professors',
+        ),
+        forbidden_keywords=("assistant", "asst", "assist", "non teaching", "non-teaching", "aiml", "ai ml", "ai&ml", "artificial intelligence", "machine learning", "civil", "ece", "electronics", "ise", "information science", "mech", "mechanical"),
+    ),
+    QAEntry(
+        topic_id="cse_non_teaching",
+        title="CSE Department Faculty, HOD & Non-Teaching Staff",
+        source_file="cse_faculty.txt",
+        source_url="https://aiems.edu.in/computer-science-and-engineering/faculty/",
+        category="Academics",
+        answer=(
+            "**CSE Department — Non-Teaching Staff (7)**\n"
+            "\n"
+            "- **Mr. Krishnamurthi** — Instructor *(B.Sc, 15 yrs)*\n"
+            "- **Mrs. Deepthi C S** — Instructor *(Diploma, 1 yr)*\n"
+            "- **Ms. Aishwarya** — Instructor\n"
+            "- **Ms. Shilpa M** — Lab Instructor *(B.E)*\n"
+            "- **Ms. Haripriya** — Programmer *(B.E)*\n"
+            "- **Mr. Kushal N** — System Analyst *(Diploma)*\n"
+            "- **Mr. Sridhar** — Attender *(PUC)*"
+        ),
+        questions=(
+            'non teaching staff',
+            'non-teaching staff',
+            'cse non teaching',
+            'cse non teaching staff',
+            'lab instructors',
+            'lab instructor',
+            'cse instructors',
+            'cse programmer',
+            'cse system analyst',
+            'cse attender',
+            'support staff cse',
+            'technical staff cse',
+        ),
+        forbidden_keywords=("aiml", "ai ml", "ai&ml", "artificial intelligence", "machine learning", "civil", "ece", "electronics", "ise", "information science", "mech", "mechanical"),
+    ),
+    QAEntry(
+        topic_id="cse_faculty",
+        title="CSE Department Faculty, HOD & Non-Teaching Staff",
+        source_file="cse_faculty.txt",
+        source_url="https://aiems.edu.in/computer-science-and-engineering/faculty/",
+        category="Academics",
+        answer=(
+            "**CSE Department — Teaching Faculty (16)**\n"
+            "- **Dr. Mahantesh Mathapati** — Professor & HOD *(B.E, M.Tech, Ph.D)*\n"
+            "- **Dr. Sridhara S B** — Professor *(B.E, M.Tech, Ph.D, MISTE)*\n"
+            "- **Dr. Chhaya S Dule** — Professor *(B.E, M.Tech, Ph.D, PDF)*\n"
+            "- **Mr. Srinivasa R** — Assistant Professor *(B.E, M.Tech)*\n"
+            "- **Mr. Anil Kumar K** — Assistant Professor *(B.E, M.Tech, (Ph.D))*\n"
+            "- **Mrs. Kavya B K** — Assistant Professor *(B.E, M.Tech, (Ph.D))*\n"
+            "- **Mr. Manjunatha T N** — Assistant Professor *(B.E, M.Tech, (Ph.D))*\n"
+            "- **Mr. Saravana M K** — Assistant Professor *(B.E, M.Tech, (Ph.D))*\n"
+            "- **Mrs. Jayashree** — Assistant Professor *(B.E, M.Tech, (Ph.D))*\n"
+            "- **Mrs. Shruthi M H** — Assistant Professor *(B.E, M.Tech)*\n"
+            "- **Mr. Binly Das** — Assistant Professor *(B.E, M.Tech)*\n"
+            "- **Mr. Sumantra Dutta** — Assistant Professor *(B.E, M.Tech)*\n"
+            "- **Ms. Priyanka** — Assistant Professor *(B.E, M.Tech)*\n"
+            "- **Mr. Nayan Das** — Assistant Professor *(B.E, M.Tech)*\n"
+            "- **Ms. Nirmitha S** — Assistant Professor *(B.E, M.Tech)*\n"
+            "- **Ms. Nayana R** — Assistant Professor *(B.E, M.Tech)*\n"
+            "\n"
+            "**Non-Teaching Staff (7)**\n"
+            "- **Mr. Krishnamurthi** — Instructor *(B.Sc, 15 yrs)*\n"
+            "- **Mrs. Deepthi C S** — Instructor *(Diploma, 1 yr)*\n"
+            "- **Ms. Aishwarya** — Instructor\n"
+            "- **Ms. Shilpa M** — Lab Instructor *(B.E)*\n"
+            "- **Ms. Haripriya** — Programmer *(B.E)*\n"
+            "- **Mr. Kushal N** — System Analyst *(Diploma)*\n"
+            "- **Mr. Sridhar** — Attender *(PUC)*\n"
+            "\n"
+            "**Dept Email:** hodcse@aiems.edu.in"
+        ),
+        questions=(
+            'cse faculty',
+            'cse faculties',
+            'cs faculty',
+            'cs faculties',
+            'cse dept faculty',
+            'cse dept faculties',
+            'cse department faculty',
+            'cse teachers',
+            'cse staff',
+            'cse lecturers',
+            'computer science faculty',
+            'computer science professors',
+            'computer science teachers',
+            'list of cse faculty',
+            'all cse faculty',
+            'cse faculty list',
+            'faculty of cse',
+            'faculties of cse',
+            'cse faculty details',
+            'faculty',
+            'faculties',
+            'faculty list',
+        ),
+        forbidden_keywords=("assistant", "asst", "assist", "non teaching", "non-teaching", "lab instructor", "attender", "hod", "aiml", "ai ml", "ai&ml", "artificial intelligence", "machine learning", "civil", "ece", "electronics", "ise", "information science", "mech", "mechanical"),
+    ),
+    QAEntry(
+        topic_id="aiml_hod",
+        title="AIML Department Faculty, HOD & Non-Teaching Staff",
+        source_file="aiml_faculty.txt",
+        source_url="https://aiems.edu.in/artificial-intelligence-and-machine-learning/faculty/",
+        category="Academics",
+        answer=(
+            "**AIML Department Head (HOD)**\n"
+            "- **Name:** Prof. Shreyas Shivananjappa *(Head)*\n"
+            "- **Qualification:** B.E., M.Tech., M.E.M., (Ph.D)\n"
+            "- **Email:** hodaiml@aiems.edu.in\n"
+            "- **Office Hours:** Mon – Fri, 9:00 am – 5:00 pm"
+        ),
+        questions=(
+            'aiml hod',
+            'ai ml hod',
+            'who is aiml hod',
+            'hod of aiml',
+            'hod of artificial intelligence',
+            'aiml head',
+            'aiml department head',
+            'aiml hod contact',
+            'aiml hod email',
+            'aiml hod phone',
+            'hodaiml',
+            'shreyas shivananjappa',
+            'prof shreyas shivananjappa',
+            'aiml dept contact',
+        ),
+        forbidden_keywords=("cse", "computer science", "civil", "ece", "electronics", "ise", "information science", "mech", "mechanical"),
+    ),
+    QAEntry(
+        topic_id="aiml_assistant_professors",
+        title="AIML Department Faculty, HOD & Non-Teaching Staff",
+        source_file="aiml_faculty.txt",
+        source_url="https://aiems.edu.in/artificial-intelligence-and-machine-learning/faculty/",
+        category="Academics",
+        answer=(
+            "**AIML Department — Assistant Professors (4)**\n"
+            "\n"
+            "- **Mrs. Sangeetha N** — Assistant Professor *(B.Tech, M.E. (Ph.D))*\n"
+            "- **Pasupuleti Rohith Kumar** — Assistant Professor *(B.Tech, M.Tech.)*\n"
+            "- **Kavya A D** — Assistant Professor *(B.Tech, M.Tech.)*\n"
+            "- **Shilpa Devaraddi** — Assistant Professor *(B.Tech, M.Tech.)*"
+        ),
+        questions=(
+            'aiml asst professors',
+            'aiml assistant professors',
+            'aiml asst prof',
+            'aiml assistant prof',
+            'ai ml asst professors',
+            'ai ml assistant professors',
+            'assistant professors in aiml',
+            'aiml asst professor',
+        ),
+        forbidden_keywords=("cse", "computer science", "civil", "ece", "electronics", "ise", "information science", "mech", "mechanical"),
+    ),
+    QAEntry(
+        topic_id="aiml_professors",
+        title="AIML Department Faculty, HOD & Non-Teaching Staff",
+        source_file="aiml_faculty.txt",
+        source_url="https://aiems.edu.in/artificial-intelligence-and-machine-learning/faculty/",
+        category="Academics",
+        answer=(
+            "**AIML Department — Head, Professor & Associate Professor (3)**\n"
+            "\n"
+            "- **Prof. Shreyas Shivananjappa** — Head *(B.E., M.Tech., M.E.M., (Ph.D))*\n"
+            "- **Dr. M.S. Nagananda** — Professor *(B.E., M.Tech., Ph.D)*\n"
+            "- **Dr. Sanjana Prasad** — Associate Professor *(B.E., M.E., Ph.D)*"
+        ),
+        questions=(
+            'aiml professors',
+            'aiml professor',
+            'ai ml professors',
+            'professors in aiml',
+            'aiml associate professor',
+            'aiml senior faculty',
+        ),
+        forbidden_keywords=("assistant", "asst", "assist", "non teaching", "non-teaching", "cse", "computer science", "civil", "ece", "electronics", "ise", "information science", "mech", "mechanical"),
+    ),
+    QAEntry(
+        topic_id="aiml_non_teaching",
+        title="AIML Department Faculty, HOD & Non-Teaching Staff",
+        source_file="aiml_faculty.txt",
+        source_url="https://aiems.edu.in/artificial-intelligence-and-machine-learning/faculty/",
+        category="Academics",
+        answer=(
+            "**AIML Department — Non-Teaching Staff (2)**\n"
+            "\n"
+            "- **Banu Priya** — Lab Instructor\n"
+            "- **Mr. Manjunath Tambur** — Attender"
+        ),
+        questions=(
+            'aiml non teaching',
+            'aiml non teaching staff',
+            'aiml non-teaching staff',
+            'ai ml non teaching',
+            'aiml lab instructor',
+            'aiml attender',
+            'support staff aiml',
+            'technical staff aiml',
+        ),
+        forbidden_keywords=("cse", "computer science", "civil", "ece", "electronics", "ise", "information science", "mech", "mechanical"),
+    ),
+    QAEntry(
+        topic_id="aiml_faculty",
+        title="AIML Department Faculty, HOD & Non-Teaching Staff",
+        source_file="aiml_faculty.txt",
+        source_url="https://aiems.edu.in/artificial-intelligence-and-machine-learning/faculty/",
+        category="Academics",
+        answer=(
+            "**AIML Department — Teaching Faculty (7)**\n"
+            "- **Prof. Shreyas Shivananjappa** — Head *(B.E., M.Tech., M.E.M., (Ph.D))*\n"
+            "- **Dr. M.S. Nagananda** — Professor *(B.E., M.Tech., Ph.D)*\n"
+            "- **Dr. Sanjana Prasad** — Associate Professor *(B.E., M.E., Ph.D)*\n"
+            "- **Mrs. Sangeetha N** — Assistant Professor *(B.Tech, M.E. (Ph.D))*\n"
+            "- **Pasupuleti Rohith Kumar** — Assistant Professor *(B.Tech, M.Tech.)*\n"
+            "- **Kavya A D** — Assistant Professor *(B.Tech, M.Tech.)*\n"
+            "- **Shilpa Devaraddi** — Assistant Professor *(B.Tech, M.Tech.)*\n"
+            "\n"
+            "**Non-Teaching Staff (2)**\n"
+            "- **Banu Priya** — Lab Instructor\n"
+            "- **Mr. Manjunath Tambur** — Attender\n"
+            "\n"
+            "**Dept Email:** hodaiml@aiems.edu.in"
+        ),
+        questions=(
+            'aiml faculty',
+            'aiml faculties',
+            'ai ml faculty',
+            'ai ml faculties',
+            'aiml dept faculty',
+            'aiml department faculty',
+            'aiml teachers',
+            'aiml staff',
+            'aiml lecturers',
+            'artificial intelligence faculty',
+            'machine learning faculty',
+            'list of aiml faculty',
+            'all aiml faculty',
+            'aiml faculty list',
+            'faculty of aiml',
+            'faculties of aiml',
+            'aiml faculty details',
+        ),
+        forbidden_keywords=("assistant", "asst", "assist", "non teaching", "non-teaching", "lab instructor", "attender", "hod", "cse", "computer science", "civil", "ece", "electronics", "ise", "information science", "mech", "mechanical"),
+    ),
+    QAEntry(
+        topic_id="civil_hod",
+        title="Civil Engineering Department Faculty, HOD & Non-Teaching Staff",
+        source_file="civil_faculty.txt",
+        source_url="https://aiems.edu.in/civil-engineering/faculty/",
+        category="Academics",
+        answer=(
+            "**Civil Engineering Department Head (HOD)**\n"
+            "- **Name:** Dr. Akshata Anand Mulgund *(Associate Professor & HOD)*\n"
+            "- **Qualification:** B.E., M.Tech., Ph.D\n"
+            "- **Email:** hodcv@aiems.edu.in\n"
+            "- **Office Hours:** Mon – Fri, 9:00 am – 5:00 pm"
+        ),
+        questions=(
+            'civil hod',
+            'ce hod',
+            'who is civil hod',
+            'hod of civil',
+            'hod of civil engineering',
+            'civil head',
+            'civil department head',
+            'civil hod contact',
+            'civil hod email',
+            'civil hod phone',
+            'hodcv',
+            'akshata mulgund',
+            'akshata anand mulgund',
+            'dr akshata anand mulgund',
+            'civil dept contact',
+        ),
+        forbidden_keywords=("cse", "computer science", "aiml", "ai ml", "ai&ml", "artificial intelligence", "machine learning", "ece", "electronics", "ise", "information science", "mech", "mechanical"),
+    ),
+    QAEntry(
+        topic_id="civil_assistant_professors",
+        title="Civil Engineering Department Faculty, HOD & Non-Teaching Staff",
+        source_file="civil_faculty.txt",
+        source_url="https://aiems.edu.in/civil-engineering/faculty/",
+        category="Academics",
+        answer=(
+            "**Civil Engineering — Assistant Professors (5)**\n"
+            "\n"
+            "- **Mr. M Rudramurthy** — Assistant Professor *(B.E. (Civil), M.E. (Geo Technical))*\n"
+            "- **Mrs. Arpitha G.C** — Assistant Professor *(B.E, M.Tech)*\n"
+            "- **Ms. Rashmi B M** — Assistant Professor *(B.E, M.Tech.)*\n"
+            "- **Ms. Rakshitha G** — Assistant Professor *(B.E, M.Tech)*\n"
+            "- **Mr. Prasad K N** — Assistant Professor *(B.E, M.Tech (Structures))*"
+        ),
+        questions=(
+            'civil asst professors',
+            'civil assistant professors',
+            'civil asst prof',
+            'civil assistant prof',
+            'assistant professors in civil',
+            'civil asst professor',
+        ),
+        forbidden_keywords=("cse", "computer science", "aiml", "ai ml", "ai&ml", "artificial intelligence", "machine learning", "ece", "electronics", "ise", "information science", "mech", "mechanical"),
+    ),
+    QAEntry(
+        topic_id="civil_professors",
+        title="Civil Engineering Department Faculty, HOD & Non-Teaching Staff",
+        source_file="civil_faculty.txt",
+        source_url="https://aiems.edu.in/civil-engineering/faculty/",
+        category="Academics",
+        answer=(
+            "**Civil Engineering — Professors, Associate Professor & Guest Faculty (4)**\n"
+            "\n"
+            "- **Dr. Santosh Murnal** — Professor, Principal *(B.E, M.Tech, Ph.D)*\n"
+            "- **Dr. Akshata Anand Mulgund** — Head of the Department, Associate Professor *(B.E., M.Tech., Ph.D)*\n"
+            "- **Ms. Deepika K P** — Professor *(B.E. (Civil), M.Tech. (Structural), (Ph.D))*\n"
+            "- **Dr. Mallikarjuna Ujjini** — Guest Faculty *(B.Sc, M.Sc, Ph.D.)*"
+        ),
+        questions=(
+            'civil professors',
+            'civil professor',
+            'professors in civil',
+            'civil associate professor',
+            'civil guest faculty',
+            'civil senior faculty',
+        ),
+        forbidden_keywords=("assistant", "asst", "assist", "non teaching", "non-teaching", "cse", "computer science", "aiml", "ai ml", "ai&ml", "artificial intelligence", "machine learning", "ece", "electronics", "ise", "information science", "mech", "mechanical"),
+    ),
+    QAEntry(
+        topic_id="civil_non_teaching",
+        title="Civil Engineering Department Faculty, HOD & Non-Teaching Staff",
+        source_file="civil_faculty.txt",
+        source_url="https://aiems.edu.in/civil-engineering/faculty/",
+        category="Academics",
+        answer=(
+            "**Civil Engineering — Non-Teaching Staff (3)**\n"
+            "\n"
+            "- **Kadiravan** — Foreman\n"
+            "- **Shivamurthaiah** — Foreman\n"
+            "- **Lakshman** — Attender"
+        ),
+        questions=(
+            'civil non teaching',
+            'civil non teaching staff',
+            'civil non-teaching staff',
+            'civil foreman',
+            'civil attender',
+            'support staff civil',
+            'technical staff civil',
+        ),
+        forbidden_keywords=("cse", "computer science", "aiml", "ai ml", "ai&ml", "artificial intelligence", "machine learning", "ece", "electronics", "ise", "information science", "mech", "mechanical"),
+    ),
+    QAEntry(
+        topic_id="civil_faculty",
+        title="Civil Engineering Department Faculty, HOD & Non-Teaching Staff",
+        source_file="civil_faculty.txt",
+        source_url="https://aiems.edu.in/civil-engineering/faculty/",
+        category="Academics",
+        answer=(
+            "**Civil Engineering — Teaching Faculty (9)**\n"
+            "- **Dr. Santosh Murnal** — Professor, Principal *(B.E, M.Tech, Ph.D)*\n"
+            "- **Dr. Akshata Anand Mulgund** — Head of the Department, Associate Professor *(B.E., M.Tech., Ph.D)*\n"
+            "- **Ms. Deepika K P** — Professor *(B.E. (Civil), M.Tech. (Structural), (Ph.D))*\n"
+            "- **Dr. Mallikarjuna Ujjini** — Guest Faculty *(B.Sc, M.Sc, Ph.D.)*\n"
+            "- **Mr. M Rudramurthy** — Assistant Professor *(B.E. (Civil), M.E. (Geo Technical))*\n"
+            "- **Mrs. Arpitha G.C** — Assistant Professor *(B.E, M.Tech)*\n"
+            "- **Ms. Rashmi B M** — Assistant Professor *(B.E, M.Tech.)*\n"
+            "- **Ms. Rakshitha G** — Assistant Professor *(B.E, M.Tech)*\n"
+            "- **Mr. Prasad K N** — Assistant Professor *(B.E, M.Tech (Structures))*\n"
+            "\n"
+            "**Non-Teaching Staff (3)**\n"
+            "- **Kadiravan** — Foreman\n"
+            "- **Shivamurthaiah** — Foreman\n"
+            "- **Lakshman** — Attender\n"
+            "\n"
+            "**Dept Email:** hodcv@aiems.edu.in"
+        ),
+        questions=(
+            'civil faculty',
+            'civil faculties',
+            'civil engineering faculty',
+            'civil dept faculty',
+            'civil department faculty',
+            'civil teachers',
+            'civil staff',
+            'civil lecturers',
+            'list of civil faculty',
+            'all civil faculty',
+            'civil faculty list',
+            'faculty of civil',
+            'faculties of civil',
+            'civil faculty details',
+        ),
+        forbidden_keywords=("assistant", "asst", "assist", "non teaching", "non-teaching", "foreman", "attender", "hod", "cse", "computer science", "aiml", "ai ml", "ai&ml", "artificial intelligence", "machine learning", "ece", "electronics", "ise", "information science", "mech", "mechanical"),
+    ),
+    QAEntry(
+        topic_id="ece_hod",
+        title="ECE Department Faculty, HOD & Non-Teaching Staff",
+        source_file="ece_faculty.txt",
+        source_url="https://aiems.edu.in/electronics-communication-engineering/faculty/",
+        category="Academics",
+        answer=(
+            "**ECE Department Head (HOD)**\n"
+            "- **Name:** Dr. Veeresh Patil *(Professor & Head)*\n"
+            "- **Qualification:** B.E, M.Tech, Ph.D\n"
+            "- **Email:** hodece@aiems.edu.in\n"
+            "- **Office Hours:** Mon – Fri, 9:00 am – 4:15 pm"
+        ),
+        questions=(
+            'ece hod',
+            'ec hod',
+            'who is ece hod',
+            'hod of ece',
+            'hod of electronics',
+            'ece head',
+            'ece department head',
+            'ece hod contact',
+            'ece hod email',
+            'ece hod phone',
+            'hodece',
+            'veeresh patil',
+            'dr veeresh patil',
+            'ece dept contact',
+        ),
+        forbidden_keywords=("cse", "computer science", "aiml", "ai ml", "ai&ml", "artificial intelligence", "machine learning", "civil", "ise", "information science", "mech", "mechanical"),
+    ),
+    QAEntry(
+        topic_id="ece_assistant_professors",
+        title="ECE Department Faculty, HOD & Non-Teaching Staff",
+        source_file="ece_faculty.txt",
+        source_url="https://aiems.edu.in/electronics-communication-engineering/faculty/",
+        category="Academics",
+        answer=(
+            "**ECE Department — Assistant Professors (9)**\n"
+            "\n"
+            "- **Dr. Anitha N** — Assistant Professor *(B.E, M.Tech, Ph.D)*\n"
+            "- **Prof. Madhusudan S** — Assistant Professor *(B.E, M.Tech (Ph.D))*\n"
+            "- **Prof. Rekha S** — Assistant Professor *(B.E, M.Tech)*\n"
+            "- **Prof. Rashmi S** — Assistant Professor *(B.E, M.Tech)*\n"
+            "- **Prof. Chethana S** — Assistant Professor *(M.Tech (Ph.D))*\n"
+            "- **Prof. Jayaprasad K M** — Assistant Professor *(M.Tech)*\n"
+            "- **Prof. Chethankumara Siddaraju** — Assistant Professor *(M.Tech)*\n"
+            "- **Prof. Vasanth Kumar Reddy G** — Assistant Professor *(B.E, M.Tech (Ph.D))*\n"
+            "- **Prof. Poornima S** — Assistant Professor *(B.E., M.Tech.)*"
+        ),
+        questions=(
+            'ece asst professors',
+            'ece assistant professors',
+            'ece asst prof',
+            'ece assistant prof',
+            'ec asst professors',
+            'assistant professors in ece',
+            'ece asst professor',
+        ),
+        forbidden_keywords=("cse", "computer science", "aiml", "ai ml", "ai&ml", "artificial intelligence", "machine learning", "civil", "ise", "information science", "mech", "mechanical"),
+    ),
+    QAEntry(
+        topic_id="ece_professors",
+        title="ECE Department Faculty, HOD & Non-Teaching Staff",
+        source_file="ece_faculty.txt",
+        source_url="https://aiems.edu.in/electronics-communication-engineering/faculty/",
+        category="Academics",
+        answer=(
+            "**ECE Department — Professors & Professor of Practice (3)**\n"
+            "\n"
+            "- **Dr. Veeresh Patil** — Professor & Head *(B.E, M.Tech, Ph.D)*\n"
+            "- **Dr. Pratibhadevi T** — Professor *(B.E, M.Tech, Ph.D)*\n"
+            "- **Mr. Prashanth Katageri** — Professor of Practice *(M.Tech)*"
+        ),
+        questions=(
+            'ece professors',
+            'ece professor',
+            'ec professors',
+            'professors in ece',
+            'ece professor of practice',
+            'ece senior faculty',
+        ),
+        forbidden_keywords=("assistant", "asst", "assist", "non teaching", "non-teaching", "cse", "computer science", "aiml", "ai ml", "ai&ml", "artificial intelligence", "machine learning", "civil", "ise", "information science", "mech", "mechanical"),
+    ),
+    QAEntry(
+        topic_id="ece_non_teaching",
+        title="ECE Department Faculty, HOD & Non-Teaching Staff",
+        source_file="ece_faculty.txt",
+        source_url="https://aiems.edu.in/electronics-communication-engineering/faculty/",
+        category="Academics",
+        answer=(
+            "**ECE Department — Non-Teaching Staff (4)**\n"
+            "\n"
+            "- **Nagaraj Shastri** — Lab Instructor / Electrician\n"
+            "- **Prabhu** — Asst. Instructor / Asst. Electrician\n"
+            "- **Siddalingesh Jalageri** — Lab Instructor *(Diploma)*\n"
+            "- **Mallapa** — Attender *(SSLC)*"
+        ),
+        questions=(
+            'ece non teaching',
+            'ece non teaching staff',
+            'ece non-teaching staff',
+            'ece lab instructor',
+            'ece electrician',
+            'ece attender',
+            'support staff ece',
+            'technical staff ece',
+        ),
+        forbidden_keywords=("cse", "computer science", "aiml", "ai ml", "ai&ml", "artificial intelligence", "machine learning", "civil", "ise", "information science", "mech", "mechanical"),
+    ),
+    QAEntry(
+        topic_id="ece_faculty",
+        title="ECE Department Faculty, HOD & Non-Teaching Staff",
+        source_file="ece_faculty.txt",
+        source_url="https://aiems.edu.in/electronics-communication-engineering/faculty/",
+        category="Academics",
+        answer=(
+            "**ECE Department — Teaching Faculty (12)**\n"
+            "- **Dr. Veeresh Patil** — Professor & Head *(B.E, M.Tech, Ph.D)*\n"
+            "- **Dr. Pratibhadevi T** — Professor *(B.E, M.Tech, Ph.D)*\n"
+            "- **Mr. Prashanth Katageri** — Professor of Practice *(M.Tech)*\n"
+            "- **Dr. Anitha N** — Assistant Professor *(B.E, M.Tech, Ph.D)*\n"
+            "- **Prof. Madhusudan S** — Assistant Professor *(B.E, M.Tech (Ph.D))*\n"
+            "- **Prof. Rekha S** — Assistant Professor *(B.E, M.Tech)*\n"
+            "- **Prof. Rashmi S** — Assistant Professor *(B.E, M.Tech)*\n"
+            "- **Prof. Chethana S** — Assistant Professor *(M.Tech (Ph.D))*\n"
+            "- **Prof. Jayaprasad K M** — Assistant Professor *(M.Tech)*\n"
+            "- **Prof. Chethankumara Siddaraju** — Assistant Professor *(M.Tech)*\n"
+            "- **Prof. Vasanth Kumar Reddy G** — Assistant Professor *(B.E, M.Tech (Ph.D))*\n"
+            "- **Prof. Poornima S** — Assistant Professor *(B.E., M.Tech.)*\n"
+            "\n"
+            "**Non-Teaching Staff (4)**\n"
+            "- **Nagaraj Shastri** — Lab Instructor / Electrician\n"
+            "- **Prabhu** — Asst. Instructor / Asst. Electrician\n"
+            "- **Siddalingesh Jalageri** — Lab Instructor *(Diploma)*\n"
+            "- **Mallapa** — Attender *(SSLC)*\n"
+            "\n"
+            "**Dept Email:** hodece@aiems.edu.in"
+        ),
+        questions=(
+            'ece faculty',
+            'ece faculties',
+            'ec faculty',
+            'ec faculties',
+            'ece dept faculty',
+            'ece department faculty',
+            'ece teachers',
+            'ece staff',
+            'ece lecturers',
+            'electronics faculty',
+            'electronics and communication faculty',
+            'list of ece faculty',
+            'all ece faculty',
+            'ece faculty list',
+            'faculty of ece',
+            'faculties of ece',
+            'ece faculty details',
+        ),
+        forbidden_keywords=("assistant", "asst", "assist", "non teaching", "non-teaching", "lab instructor", "attender", "hod", "cse", "computer science", "aiml", "ai ml", "ai&ml", "artificial intelligence", "machine learning", "civil", "ise", "information science", "mech", "mechanical"),
+    ),
+    QAEntry(
+        topic_id="ise_hod",
+        title="ISE Department Faculty, HOD & Non-Teaching Staff",
+        source_file="ise_faculty.txt",
+        source_url="https://aiems.edu.in/information-science-and-engineering/faculty/",
+        category="Academics",
+        answer=(
+            "**ISE Department Head (HOD)**\n"
+            "- **Name:** Dr. B I D Kumar *(HOD, Professor)*\n"
+            "- **Qualification:** B.E (CSE), M.Tech (CSE), Executive MBA (BA & EMS), Ph.D (CSE)\n"
+            "- **Email:** hodise@aiems.edu.in\n"
+            "- **Office Hours:** Mon – Fri, 9:00 am – 5:00 pm"
+        ),
+        questions=(
+            'ise hod',
+            'who is ise hod',
+            'hod of ise',
+            'hod of information science',
+            'information science hod',
+            'ise head',
+            'ise department head',
+            'ise hod contact',
+            'ise hod email',
+            'ise hod phone',
+            'hodise',
+            'bid kumar',
+            'b i d kumar',
+            'dr bid kumar',
+            'dr b i d kumar',
+            'ise dept contact',
+        ),
+        forbidden_keywords=("cse", "computer science", "aiml", "ai ml", "ai&ml", "artificial intelligence", "machine learning", "civil", "ece", "electronics", "mech", "mechanical"),
+    ),
+    QAEntry(
+        topic_id="ise_assistant_professors",
+        title="ISE Department Faculty, HOD & Non-Teaching Staff",
+        source_file="ise_faculty.txt",
+        source_url="https://aiems.edu.in/information-science-and-engineering/faculty/",
+        category="Academics",
+        answer=(
+            "**ISE Department — Assistant Professors (6)**\n"
+            "\n"
+            "- **Prof. Naganagouda K H** — Assistant Professor *(B.Tech, M.Tech)*\n"
+            "- **Prof. Gobinath D** — Assistant Professor *(B.Tech, M.Tech)*\n"
+            "- **Prof. Kavya A D** — Assistant Professor *(B.Tech, M.Tech)*\n"
+            "- **Prof. Uttham H** — Assistant Professor *(B.Tech, M.Tech)*\n"
+            "- **Prof. Rimpi D** — Assistant Professor *(B.Tech, M.Tech)*\n"
+            "- **Krantikumar R Bhure** — Assistant Professor *(B.Tech, M.Tech)*"
+        ),
+        questions=(
+            'ise asst professors',
+            'ise assistant professors',
+            'ise asst prof',
+            'ise assistant prof',
+            'assistant professors in ise',
+            'ise asst professor',
+        ),
+        forbidden_keywords=("cse", "computer science", "aiml", "ai ml", "ai&ml", "artificial intelligence", "machine learning", "civil", "ece", "electronics", "mech", "mechanical"),
+    ),
+    QAEntry(
+        topic_id="ise_professors",
+        title="ISE Department Faculty, HOD & Non-Teaching Staff",
+        source_file="ise_faculty.txt",
+        source_url="https://aiems.edu.in/information-science-and-engineering/faculty/",
+        category="Academics",
+        answer=(
+            "**ISE Department — Professors (2)**\n"
+            "\n"
+            "- **Dr. B I D Kumar** — HOD, Professor *(B.E (CSE), M.Tech (CSE), Executive MBA (BA & EMS), Ph.D (CSE))*\n"
+            "- **Dr. Rajasekharaiah K M** — Professor *(B.E (CSE), M.Tech (CSE), M.Phil (CSE), PGDIT, Ph.D (CSE))*"
+        ),
+        questions=(
+            'ise professors',
+            'ise professor',
+            'professors in ise',
+            'ise senior faculty',
+        ),
+        forbidden_keywords=("assistant", "asst", "assist", "non teaching", "non-teaching", "cse", "computer science", "aiml", "ai ml", "ai&ml", "artificial intelligence", "machine learning", "civil", "ece", "electronics", "mech", "mechanical"),
+    ),
+    QAEntry(
+        topic_id="ise_non_teaching",
+        title="ISE Department Faculty, HOD & Non-Teaching Staff",
+        source_file="ise_faculty.txt",
+        source_url="https://aiems.edu.in/information-science-and-engineering/faculty/",
+        category="Academics",
+        answer=(
+            "**ISE Department — Non-Teaching Staff (2)**\n"
+            "\n"
+            "- **Soubhaghyalakshmi Math** — Lab Instructor *(Diploma in CSE)*\n"
+            "- **Vismaya** — Lab Instructor *(B.E in CSE)*"
+        ),
+        questions=(
+            'ise non teaching',
+            'ise non teaching staff',
+            'ise non-teaching staff',
+            'ise lab instructor',
+            'ise lab instructors',
+            'support staff ise',
+            'technical staff ise',
+        ),
+        forbidden_keywords=("cse", "computer science", "aiml", "ai ml", "ai&ml", "artificial intelligence", "machine learning", "civil", "ece", "electronics", "mech", "mechanical"),
+    ),
+    QAEntry(
+        topic_id="ise_faculty",
+        title="ISE Department Faculty, HOD & Non-Teaching Staff",
+        source_file="ise_faculty.txt",
+        source_url="https://aiems.edu.in/information-science-and-engineering/faculty/",
+        category="Academics",
+        answer=(
+            "**ISE Department — Teaching Faculty (8)**\n"
+            "- **Dr. B I D Kumar** — HOD, Professor *(B.E (CSE), M.Tech (CSE), Executive MBA (BA & EMS), Ph.D (CSE))*\n"
+            "- **Dr. Rajasekharaiah K M** — Professor *(B.E (CSE), M.Tech (CSE), M.Phil (CSE), PGDIT, Ph.D (CSE))*\n"
+            "- **Prof. Naganagouda K H** — Assistant Professor *(B.Tech, M.Tech)*\n"
+            "- **Prof. Gobinath D** — Assistant Professor *(B.Tech, M.Tech)*\n"
+            "- **Prof. Kavya A D** — Assistant Professor *(B.Tech, M.Tech)*\n"
+            "- **Prof. Uttham H** — Assistant Professor *(B.Tech, M.Tech)*\n"
+            "- **Prof. Rimpi D** — Assistant Professor *(B.Tech, M.Tech)*\n"
+            "- **Krantikumar R Bhure** — Assistant Professor *(B.Tech, M.Tech)*\n"
+            "\n"
+            "**Non-Teaching Staff (2)**\n"
+            "- **Soubhaghyalakshmi Math** — Lab Instructor *(Diploma in CSE)*\n"
+            "- **Vismaya** — Lab Instructor *(B.E in CSE)*\n"
+            "\n"
+            "**Dept Email:** hodise@aiems.edu.in"
+        ),
+        questions=(
+            'ise faculty',
+            'ise faculties',
+            'ise dept faculty',
+            'ise department faculty',
+            'ise teachers',
+            'ise staff',
+            'ise lecturers',
+            'information science faculty',
+            'list of ise faculty',
+            'all ise faculty',
+            'ise faculty list',
+            'faculty of ise',
+            'faculties of ise',
+            'ise faculty details',
+        ),
+        forbidden_keywords=("assistant", "asst", "assist", "non teaching", "non-teaching", "lab instructor", "hod", "cse", "computer science", "aiml", "ai ml", "ai&ml", "artificial intelligence", "machine learning", "civil", "ece", "electronics", "mech", "mechanical"),
+    ),
+    QAEntry(
+        topic_id="mech_hod",
+        title="Mechanical Engineering Department Faculty, HOD & Non-Teaching Staff",
+        source_file="mech_faculty.txt",
+        source_url="https://aiems.edu.in/mechanical-engineering/faculty/",
+        category="Academics",
+        answer=(
+            "**Mechanical Engineering Head (HOD)**\n"
+            "- **Name:** Dr. Rajeshwar Kadadevaramath *(HOD)*\n"
+            "- **Qualification:** M.E, Ph.D\n"
+            "- **Email:** hodme@aiems.edu.in\n"
+            "- **Office Hours:** Mon – Fri, 9:00 am – 5:00 pm"
+        ),
+        questions=(
+            'mech hod',
+            'me hod',
+            'mechanical hod',
+            'who is mech hod',
+            'hod of mech',
+            'hod of mechanical',
+            'hod of mechanical engineering',
+            'mech head',
+            'mech department head',
+            'mech hod contact',
+            'mech hod email',
+            'mech hod phone',
+            'hodme',
+            'rajeshwar kadadevaramath',
+            'dr rajeshwar kadadevaramath',
+            'mech dept contact',
+        ),
+        forbidden_keywords=("cse", "computer science", "aiml", "ai ml", "ai&ml", "artificial intelligence", "machine learning", "civil", "ece", "electronics", "ise", "information science"),
+    ),
+    QAEntry(
+        topic_id="mech_assistant_professors",
+        title="Mechanical Engineering Department Faculty, HOD & Non-Teaching Staff",
+        source_file="mech_faculty.txt",
+        source_url="https://aiems.edu.in/mechanical-engineering/faculty/",
+        category="Academics",
+        answer=(
+            "**Mechanical Engineering — Assistant Professors (7)**\n"
+            "\n"
+            "- **Mr. Kari Ramakrishna** — Assistant Professor *(B.E, M.Tech, (Ph.D))*\n"
+            "- **Mr. Nagappa Pattanashetti** — Assistant Professor *(B.E, M.Tech (Ph.D.))*\n"
+            "- **Mr. Manjunath K** — Assistant Professor *(B.E, M.Tech)*\n"
+            "- **Mr. Kotresh U** — Assistant Professor *(B.E, M.Tech)*\n"
+            "- **Ayushkumar Salimath** — Assistant Professor *(B.E, M.Tech)*\n"
+            "- **Mr. Rohan Vaijapur** — Assistant Professor *(B.E, M.Tech)*\n"
+            "- **Mrs. Akarsha Kadadevarmath** — Assistant Professor *(B.E, M.Tech)*"
+        ),
+        questions=(
+            'mech asst professors',
+            'mech assistant professors',
+            'mech asst prof',
+            'mech assistant prof',
+            'mechanical asst professors',
+            'mechanical assistant professors',
+            'assistant professors in mech',
+            'assistant professors in mechanical',
+            'mech asst professor',
+        ),
+        forbidden_keywords=("cse", "computer science", "aiml", "ai ml", "ai&ml", "artificial intelligence", "machine learning", "civil", "ece", "electronics", "ise", "information science"),
+    ),
+    QAEntry(
+        topic_id="mech_professors",
+        title="Mechanical Engineering Department Faculty, HOD & Non-Teaching Staff",
+        source_file="mech_faculty.txt",
+        source_url="https://aiems.edu.in/mechanical-engineering/faculty/",
+        category="Academics",
+        answer=(
+            "**Mechanical Engineering — HOD & Associate Professor (2)**\n"
+            "\n"
+            "- **Dr. Rajeshwar Kadadevaramath** — HOD *(M.E, Ph.D)*\n"
+            "- **Dr. Vinod Kumar Biradar** — Associate Professor *(B.E., M.Tech, Ph.D.)*"
+        ),
+        questions=(
+            'mech professors',
+            'mech professor',
+            'mechanical professors',
+            'mechanical professor',
+            'professors in mech',
+            'mech associate professor',
+            'mech senior faculty',
+        ),
+        forbidden_keywords=("assistant", "asst", "assist", "non teaching", "non-teaching", "cse", "computer science", "aiml", "ai ml", "ai&ml", "artificial intelligence", "machine learning", "civil", "ece", "electronics", "ise", "information science"),
+    ),
+    QAEntry(
+        topic_id="mech_non_teaching",
+        title="Mechanical Engineering Department Faculty, HOD & Non-Teaching Staff",
+        source_file="mech_faculty.txt",
+        source_url="https://aiems.edu.in/mechanical-engineering/faculty/",
+        category="Academics",
+        answer=(
+            "**Mechanical Engineering — Non-Teaching Staff (3)**\n"
+            "\n"
+            "- **Abhijit D S** — Instructor *(08 Years Experience)*\n"
+            "- **Santosh E** — Asst Instructor\n"
+            "- **Mahantesh Gundappa Kumbar** — Attender"
+        ),
+        questions=(
+            'mech non teaching',
+            'mech non teaching staff',
+            'mech non-teaching staff',
+            'mechanical non teaching',
+            'mechanical non teaching staff',
+            'mech instructor',
+            'mech attender',
+            'support staff mech',
+            'technical staff mech',
+        ),
+        forbidden_keywords=("cse", "computer science", "aiml", "ai ml", "ai&ml", "artificial intelligence", "machine learning", "civil", "ece", "electronics", "ise", "information science"),
+    ),
+    QAEntry(
+        topic_id="mech_faculty",
+        title="Mechanical Engineering Department Faculty, HOD & Non-Teaching Staff",
+        source_file="mech_faculty.txt",
+        source_url="https://aiems.edu.in/mechanical-engineering/faculty/",
+        category="Academics",
+        answer=(
+            "**Mechanical Engineering — Teaching Faculty (9)**\n"
+            "- **Dr. Rajeshwar Kadadevaramath** — HOD *(M.E, Ph.D)*\n"
+            "- **Dr. Vinod Kumar Biradar** — Associate Professor *(B.E., M.Tech, Ph.D.)*\n"
+            "- **Mr. Kari Ramakrishna** — Assistant Professor *(B.E, M.Tech, (Ph.D))*\n"
+            "- **Mr. Nagappa Pattanashetti** — Assistant Professor *(B.E, M.Tech (Ph.D.))*\n"
+            "- **Mr. Manjunath K** — Assistant Professor *(B.E, M.Tech)*\n"
+            "- **Mr. Kotresh U** — Assistant Professor *(B.E, M.Tech)*\n"
+            "- **Ayushkumar Salimath** — Assistant Professor *(B.E, M.Tech)*\n"
+            "- **Mr. Rohan Vaijapur** — Assistant Professor *(B.E, M.Tech)*\n"
+            "- **Mrs. Akarsha Kadadevarmath** — Assistant Professor *(B.E, M.Tech)*\n"
+            "\n"
+            "**Non-Teaching Staff (3)**\n"
+            "- **Abhijit D S** — Instructor *(08 Years Experience)*\n"
+            "- **Santosh E** — Asst Instructor\n"
+            "- **Mahantesh Gundappa Kumbar** — Attender\n"
+            "\n"
+            "**Dept Email:** hodme@aiems.edu.in"
+        ),
+        questions=(
+            'mech faculty',
+            'mech faculties',
+            'mechanical faculty',
+            'mechanical faculties',
+            'mechanical engineering faculty',
+            'mech dept faculty',
+            'mech department faculty',
+            'mech teachers',
+            'mech staff',
+            'mech lecturers',
+            'list of mech faculty',
+            'all mech faculty',
+            'mech faculty list',
+            'faculty of mech',
+            'faculties of mech',
+            'mech faculty details',
+        ),
+        forbidden_keywords=("assistant", "asst", "assist", "non teaching", "non-teaching", "attender", "hod", "cse", "computer science", "aiml", "ai ml", "ai&ml", "artificial intelligence", "machine learning", "civil", "ece", "electronics", "ise", "information science"),
+    ),
+    # ================= MBA, BASIC SCIENCE & ADMIN STAFF =================
+    QAEntry(
+        topic_id="mba_hod",
+        title="MBA Department Faculty, HOD, Visiting Faculty & Non-Teaching Staff",
+        source_file="mba_faculty.txt",
+        source_url="https://aiems.edu.in/master-of-business-administration/faculty/",
+        category="Academics",
+        answer=(
+            "**MBA Department Head (HOD)**\n"
+            "- **Name:** Dr. Manjunath S *(Professor & Head)*\n"
+            "- **Qualification:** MBA, Ph.D.\n"
+            "- **Email:** principal@aiems.edu.in\n"
+            "- **Office Hours:** Mon – Fri, 9:00 am – 5:00 pm"
+        ),
+        questions=(
+            "mba hod", "who is mba hod", "hod of mba", "mba head",
+            "mba department head", "dr manjunath s", "manjunath s mba",
+        ),
+    ),
+    QAEntry(
+        topic_id="mba_faculty",
+        title="MBA Department Faculty, HOD, Visiting Faculty & Non-Teaching Staff",
+        source_file="mba_faculty.txt",
+        source_url="https://aiems.edu.in/master-of-business-administration/faculty/",
+        category="Academics",
+        answer=(
+            "**MBA Department — Teaching Faculty (9)**\n"
+            "- **Dr. Manjunath S** — Professor & Head *(MBA, Ph.D.)*\n"
+            "- **Prof. John Bruno** — Assistant Professor *(B.E., MBA, (Ph.D.))*\n"
+            "- **Mrs. Neelam R. Patil** — Assistant Professor *(B.Com, MBA, (Ph.D.))*\n"
+            "- **Mr. Kiran Suraj** — Assistant Professor *(MBA, (Ph.D.))*\n"
+            "- **Mrs. Shruthi A** — Assistant Professor *(B.Com, MBA)*\n"
+            "- **Mr. Rohitheshwar L** — Assistant Professor *(MBA, (Ph.D.))*\n"
+            "- **Prof. Vaibhav S Arwade** — Assistant Professor *(B.Com CS, M.Com CS, PGDBA, (Ph.D.))*\n"
+            "- **Mrs. Rashmi Koti** — Assistant Professor\n"
+            "- **Ms. Dhanushree R** — Assistant Professor\n\n"
+            "**Visiting Faculty & Industry Experts (4)**\n"
+            "- **Dr. Lakshmanan Paul Rajan** — Professor *(Visiting, IIM B Alumnus)*\n"
+            "- **Dr. C Panduranga Bhatta** — Professor *(Visiting, Retired Professor IIM C)*\n"
+            "- **Ms. Kavitha Lakshminarayan** — Professor of Practice *(HR.com)*\n"
+            "- **Mr. Nanda Jogi** — Industry Expert *(Strategy Consultant)*\n\n"
+            "**Non-Teaching Staff (1)**\n"
+            "- **Mrs. Soubhagyamma** — Attender"
+        ),
+        questions=(
+            "mba faculty", "mba faculties", "mba teachers", "mba staff",
+            "mba professors", "mba lecturers", "list of mba faculty",
+            "mba visiting faculty", "faculty of mba", "faculties of mba",
+        ),
+    ),
+    QAEntry(
+        topic_id="basic_science_faculty",
+        title="Department of Basic Science Faculty, HOD & Non-Teaching Staff",
+        source_file="basic_science_faculty.txt",
+        source_url="https://aiems.edu.in/department-of-basic-science/faculty/",
+        category="Academics",
+        answer=(
+            "**Department of Basic Science — Teaching Faculty (15)**\n"
+            "- **Prof. Shreyas Shivananjappa** — Head *(B.E., M.Tech., M.E.M., (Ph.D))*\n"
+            "- **Dr. Chethan Rao** — Associate Professor *(M.Sc., Ph.D)*\n"
+            "- **Dr. Kusuma K B** — Associate Professor *(M.Sc., Ph.D)*\n"
+            "- **Mr. Siddaramanna** — Assistant Professor *(B.Sc, M.Sc)*\n"
+            "- **Mr. Rakesh B.R** — Assistant Professor *(B.Sc, M.Sc)*\n"
+            "- **Ms. Roopini B M** — Assistant Professor *(M.Sc., B.Ed)*\n"
+            "- **Ms. Keerthana R K** — Assistant Professor *(M.Sc.)*\n"
+            "- **Ms. Smitha Patil** — Assistant Professor *(M.Sc)*\n"
+            "- **Mrs. Lavanya S** — Assistant Professor *(B.Sc, M.Sc)*\n"
+            "- **Ms. Rekha G M** — Assistant Professor *(B.Sc., M.Sc.)*\n"
+            "- **Ms. Prarthana H S** — Assistant Professor *(B.Sc., M.Sc.)*\n"
+            "- **Ms. Soumya Teggi** — Assistant Professor *(B.Sc., M.Sc.)*\n"
+            "- **Mr. Prakash** — Assistant Professor *(B.Sc, M.Sc)*\n"
+            "- **Ms. Dakshatha J** — Assistant Professor *(B.Sc, M.Sc)*\n"
+            "- **Ms. Prathiksha C I** — Assistant Professor *(B.Sc, M.Sc)*\n\n"
+            "**Non-Teaching Staff (2)**\n"
+            "- **Mr. Varuan** — Lab Instructor *(MCA)*\n"
+            "- **Mr. Manjunath Tambur** — Attender"
+        ),
+        questions=(
+            "basic science faculty", "basic science faculties", "basic science staff",
+            "basic science teachers", "basic science hod", "department of basic science faculty",
+            "first year faculty", "physics chemistry maths faculty",
+        ),
+    ),
+    QAEntry(
+        topic_id="admin_staff",
+        title="AIEMS Administration Department Staff",
+        source_file="admin_staff.txt",
+        source_url="https://aiems.edu.in/admin-staff/",
+        category="Administration",
+        answer=(
+            "**AIEMS Admin Department Staff (10)**\n\n"
+            "- **Dr. Pradeep N E** — HR\n"
+            "- **Lakshmi H P** — PA to Principal *(Principal Office)*\n"
+            "- **Vishwas** — FDA\n"
+            "- **Karthik** — FDA\n"
+            "- **Ravindra** — SDA\n"
+            "- **Sandeep Kumar** — SDA\n"
+            "- **Vijayalakshmi** — SDA\n"
+            "- **Parvathi K M** — Receptionist & Admission\n"
+            "- **Satish** — Attender\n"
+            "- **Guruprasad** — Attender"
+        ),
+        questions=(
+            "admin staff", "administration staff", "office staff", "admin department",
+            "non academic staff", "college office staff", "hr aiems", "receptionist aiems",
+        ),
+    ),
+    QAEntry(
         topic_id="hods",
-        title="Contacts, Quality Disclosures, Social Links & Data Notes",
+        title="Department Heads (HODs)",
         source_file="location_and_contact.txt",
         source_url="https://aiems.edu.in/contact/",
         category="Contact",
         answer=(
-            "Department heads listed in official disclosures include:\n"
-            "- ISE: Dr. B.I.D. Kumar (Professor & HOD)\n"
-            "- Mechanical Engineering: Dr. Rajeshwar Kadadevaramath (HOD)\n"
-            "- Civil Engineering: Dr. Akshata Anand Mulgund (Associate Professor & HOD)"
+            "**Department Heads (HODs)**\n"
+            "\n"
+            "- **CSE:** Dr. Mahantesh Mathapati *(Professor & HOD · hodcse@aiems.edu.in)*\n"
+            "- **AIML:** Prof. Shreyas Shivananjappa *(Head · hodaiml@aiems.edu.in)*\n"
+            "- **Civil:** Dr. Akshata Anand Mulgund *(Associate Professor & HOD · hodcv@aiems.edu.in)*\n"
+            "- **ECE:** Dr. Veeresh Patil *(Professor & Head · hodece@aiems.edu.in)*\n"
+            "- **ISE:** Dr. B I D Kumar *(Professor & HOD · hodise@aiems.edu.in)*\n"
+            "- **Mechanical:** Dr. Rajeshwar Kadadevaramath *(HOD · hodme@aiems.edu.in)*\n"
+            "- **MBA:** Dr. Manjunath S *(Professor & Head · principal@aiems.edu.in)*\n"
+            "- **Basic Science:** Prof. Shreyas Shivananjappa *(Head · principal@aiems.edu.in)*"
         ),
         questions=(
-            "hod", "hods", "who are the hods", "department heads", "head of department",
-            "faculty heads", "list of hods", "all hods",
+            'hod',
+            'hods',
+            'who are the hods',
+            'department heads',
+            'head of department',
+            'faculty heads',
+            'list of hods',
+            'all hods',
         ),
+        forbidden_keywords=("cse", "computer science", "aiml", "ai ml", "ai&ml", "artificial intelligence", "machine learning", "civil", "ece", "electronics", "ise", "information science", "mech", "mechanical", "mba", "basic science"),
     ),
     QAEntry(
         topic_id="location_address",
@@ -1168,8 +2356,14 @@ QUESTION_BANK: tuple[QAEntry, ...] = (
         questions=(
             "location", "where is aiems", "where is aiems located", "address",
             "aiems address", "college address", "clg address", "loc", "addr", "pin code",
-            "pincode", "562109", "bidadi", "where is the college", "whr is aiems",
-            "kaha hai", "direction", "map", "google map", "area",
+            "pincode", "562109", "bidadi", "where is the college", "where is this college",
+            "whr is aiems", "where is it located", "is this college in karnataka",
+            "is aiems in karnataka", "is it in karnataka", "karnataka college", "in karnataka",
+            "which state is aiems in", "which state", "is aiems in bengaluru",
+            "is aiems in bangalore", "is this college in bengaluru", "is this college in bangalore",
+            "is it in bengaluru", "is it in bangalore", "in bangalore", "in bengaluru",
+            "which city", "in india", "kaha hai", "direction", "map", "google map", "area",
+            "how to reach", "how far from bangalore", "nearest city",
         ),
     ),
     QAEntry(
@@ -1179,17 +2373,29 @@ QUESTION_BANK: tuple[QAEntry, ...] = (
         source_url="https://aiems.edu.in/contact/",
         category="Contact",
         answer=(
-            "Here are the official AIEMS contacts:\n"
-            "- General / B.E. & MBA: +91 9036568150, +91 9141201831 | principal@aiems.edu.in\n"
-            "- Diploma / Polytechnic: +91 9141201834 | aiemspolytechnic@gmail.com\n"
-            "- Training & Placements: aiemstpo@gmail.com\n"
-            "- Library: +91 9986676800, +91 7676922581 | librarian@aiems.edu.in"
+            "**Location & Official AIEMS Contacts**\n\n"
+            "**Campus Address**\n"
+            "- Bidadi Industrial Town, Ramanagaram, near Toyota Kirloskar Motors Road, Bengaluru, Karnataka – 562109\n\n"
+            "**General / B.E. & MBA**\n"
+            "- Phone: +91 9036568150, +91 9141201831\n"
+            "- Email: principal@aiems.edu.in\n\n"
+            "**Diploma / Polytechnic**\n"
+            "- Phone: +91 9141201834\n"
+            "- Email: aiemspolytechnic@gmail.com\n\n"
+            "**Training & Placements**\n"
+            "- Email: aiemstpo@gmail.com\n\n"
+            "**Central Library**\n"
+            "- Phone: +91 9986676800, +91 7676922581\n"
+            "- Email: librarian@aiems.edu.in"
         ),
         questions=(
             "contact", "contact details", "contact info", "cntct", "phone", "phone number",
             "number", "phn", "mob", "mobile number", "call", "email", "email id", "eml",
             "mail", "office number", "admission contact", "admissions contact",
             "how to contact", "contact aiems", "helpline", "enquiry number",
+            "where is aiems located and how do i contact the college",
+            "location and contact", "address and contact", "address and phone",
+            "where is aiems and contact",
         ),
     ),
     QAEntry(

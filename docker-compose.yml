@@ -4,7 +4,9 @@ services:
     ports:
       - "8000:8000"
     env_file:
-      - ./backend/.env.example
+      - ./backend/.env
+    environment:
+      - TRUST_PROXY_HEADERS=true
     volumes:
       - ./backend/knowledge_base:/app/knowledge_base
       - ./backend/data:/app/data

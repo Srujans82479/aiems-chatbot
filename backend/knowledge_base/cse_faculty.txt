@@ -1,0 +1,36 @@
+TITLE: CSE Department Faculty, HOD & Non-Teaching Staff
+CATEGORY: Academics
+SOURCE_URL: https://aiems.edu.in/computer-science-and-engineering/faculty/
+
+Department of Computer Science & Engineering (CSE) Contact:
+- HOD: Dr. Mahantesh Mathapati (Professor and HOD)
+- Email: hodcse@aiems.edu.in
+- Office Hours: Mon – Fri, 9:00 am – 5:00 pm
+- Address: Bidadi Industrial Town, Ramanagaram, Near Toyota Kirloskar Motors Road, Bengaluru, Karnataka – 562109
+
+CSE Teaching Faculty (16 members, official website):
+- Dr. Mahantesh Mathapati — Professor and HOD (B.E, M.Tech, Ph.D)
+- Dr. Sridhara S B — Professor (B.E, M.Tech, Ph.D, MISTE)
+- Dr. Chhaya S Dule — Professor (B.E, M.Tech, Ph.D, PDF)
+- Mr. Srinivasa R — Assistant Professor (B.E, M.Tech)
+- Mr. Anil Kumar K — Assistant Professor (B.E, M.Tech, (Ph.D))
+- Mrs. Kavya B K — Assistant Professor (B.E, M.Tech, (Ph.D))
+- Mr. Manjunatha T N — Assistant Professor (B.E, M.Tech, (Ph.D))
+- Mr. Saravana M K — Assistant Professor (B.E, M.Tech, (Ph.D))
+- Mrs. Jayashree — Assistant Professor (B.E, M.Tech, (Ph.D))
+- Mrs. Shruthi M H — Assistant Professor (B.E, M.Tech)
+- Mr. Binly Das — Assistant Professor (B.E, M.Tech)
+- Mr. Sumantra Dutta — Assistant Professor (B.E, M.Tech)
+- Ms. Priyanka — Assistant Professor (B.E, M.Tech)
+- Mr. Nayan Das — Assistant Professor (B.E, M.Tech)
+- Ms. Nirmitha S — Assistant Professor (B.E, M.Tech)
+- Ms. Nayana R — Assistant Professor (B.E, M.Tech)
+
+CSE Non-Teaching Staff (7 members, official website):
+- Mr. Krishnamurthi — Instructor (B.Sc, 15 Years Experience)
+- Mrs. Deepthi C S — Instructor (Diploma, 1 Year Experience)
+- Ms. Aishwarya — Instructor
+- Ms. Shilpa M — Lab Instructor (B.E)
+- Ms. Haripriya — Programmer (B.E)
+- Mr. Kushal N — System Analyst (Diploma)
+- Mr. Sridhar — Attender (PUC)

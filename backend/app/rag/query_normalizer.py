@@ -22,6 +22,10 @@ _FILLER_TOKENS = {
     "spill", "real", "actually", "literally", "basically", "just", "gimme",
     "lemme", "yall", "lol", "lmao", "omg", "btw", "fyi", "ok", "okay", "hmm",
     "uh", "um", "k", "kk", "dude", "man", "guys",
+    # Kanglish / Romanized Kannada filler particles
+    "na", "da", "ge", "annu", "alli", "bagge", "heli", "kodi", "madi", "solpa",
+    "swalpa", "nange", "nanage", "nimma", "namma", "idu", "enu", "yenu", "andre",
+    "kuda", "bittu", "yaav", "yav",
 }
 
 # Domain-aware shorthand, SMS contractions, and common misspellings
@@ -81,6 +85,63 @@ _ALIAS_MAP: dict[str, str] = {
     "kidhar": "where",
     "batao": "tell",
     "bolo": "tell",
+    # Common Hindi & Kannada transliterated question helpers
+    "kahan": "where",
+    "kitni": "how much",
+    "kaisa": "how is",
+    "kaise": "how",
+    "kab": "when",
+    "milta": "available",
+    "eshtu": "how much",
+    "yeshtu": "how much",
+    "yestu": "how much",
+    "estu": "how much",
+    "ellide": "where",
+    "ellidhe": "where",
+    "yellide": "where",
+    "yellidhe": "where",
+    "yavaga": "when",
+    "yavag": "when",
+    "yaaru": "who",
+    "yaru": "who",
+    "yavudu": "what",
+    "yavdu": "what",
+    "ideya": "available",
+    "idya": "available",
+    "idheya": "available",
+    "idhe": "is available",
+    "hege": "how",
+    "hegidhe": "how is",
+    "shulka": "fees",
+    "shulk": "fees",
+    "feesu": "fees",
+    "feezu": "fees",
+    "fisu": "fees",
+    "mahiti": "details",
+    "maahiti": "details",
+    "vivara": "details",
+    "vivaragalu": "details",
+    "niyama": "rules",
+    "niyamagalu": "rules",
+    "samaya": "timings",
+    "daakhala": "admission",
+    "dakhale": "admission",
+    "pravesha": "admission",
+    "pravesh": "admission",
+    "arhate": "eligibility",
+    "arhata": "eligibility",
+    "vilasa": "address",
+    "samparka": "contact",
+    "pranshupala": "principal",
+    "granthalaya": "library",
+    "saarige": "transport",
+    "bussu": "bus",
+    "hostellu": "hostel",
+    "korsu": "courses",
+    "coursegalu": "courses",
+    "seetu": "seats",
+    "seetugalu": "seats",
+    "vidyarthivetana": "scholarship",
     # College domain abbreviations & common typos
     "clg": "college",
     "clge": "college",
@@ -320,8 +381,11 @@ _ALIAS_MAP: dict[str, str] = {
     "hods": "HOD department head",
     "fac": "faculty",
     "faclty": "faculty",
-    "prof": "faculty professor",
-    "profs": "faculty professor",
+    "asst": "assistant",
+    "assist": "assistant",
+    "assoc": "associate",
+    "prof": "professor",
+    "profs": "professors",
     "tchr": "faculty",
     "tchrs": "faculty",
     "cal": "calendar",
@@ -338,6 +402,17 @@ _PROTECTED_TERMS = {
     "movie", "song", "game", "gta", "minecraft", "pubg", "submarine", "ocean",
     "spaceship", "rocket", "alien", "pool", "olympic", "swimming", "diving",
     "bitcoin", "crypto", "stock", "weather", "rain", "delhi", "mumbai", "london",
+    "much", "many", "more", "most", "such", "from", "with", "have", "what", "when",
+    "parking", "park", "guaranteed", "guarantee", "ragging", "mandatory", "wifi",
+    "karnataka", "bengaluru", "bangalore", "bidadi", "state", "india", "city",
+    "private", "government", "govt", "autonomous", "affiliated", "approved",
+    "recognized", "located", "location", "near", "distance", "rural", "urban",
+    "there", "this", "these", "those", "here", "where", "which", "best", "good",
+    "safe", "free", "available", "worth", "join", "study", "college", "university",
+    "dean", "academics", "academic", "campus", "student", "students", "years",
+    "branch", "branches", "seats", "boys", "girls", "night", "morning", "today",
+    "online", "offline", "dress", "code", "uniform", "timing", "timings", "hours",
+    "open", "closed", "close", "exam", "exams", "result", "results", "sports",
 }
 
 
@@ -363,9 +438,37 @@ def build_vocab_from_texts(texts: list[str]) -> set[str]:
     return vocab
 
 
+# Common Kannada & Hindi Unicode keywords mapped to English BEFORE ASCII cleanup
+# so voice input in kn-IN / hi-IN understands core campus queries cleanly.
+_INDIC_REPLACEMENTS: tuple[tuple[str, str], ...] = (
+    # Kannada
+    ("ಶುಲ್ಕ", "fees"), ("ಫೀಸ್", "fees"), ("ಹಾಸ್ಟೆಲ್", "hostel"), ("ಬಸ್", "bus"),
+    ("ಸಾರಿಗೆ", "transport"), ("ಗ್ರಂಥಾಲಯ", "library"), ("ಲೈಬ್ರರಿ", "library"),
+    ("ಪ್ಲೇಸ್‌ಮೆಂಟ್", "placements"), ("ಪ್ಲೇಸ್ಮೆಂಟ್", "placements"), ("ಪ್ರವೇಶ", "admission"),
+    ("ಕೋರ್ಸ್", "courses"), ("ಅರ್ಹತೆ", "eligibility"), ("ಕಟ್ಆಫ್", "cutoff"),
+    ("ವಿಳಾಸ", "address"), ("ಸಂಪರ್ಕ", "contact"), ("ಪ್ರಾಂಶುಪಾಲ", "principal"),
+    ("ವಿದ್ಯಾರ್ಥಿವೇತನ", "scholarship"), ("ಸಿಎಸ್‌ಇ", "cse"), ("ಸಿಎಸ್ಇ", "cse"),
+    ("ಎಂಬಿಎ", "mba"), ("ಡಿಪ್ಲೊಮಾ", "diploma"), ("ಬಿಇ", "be"),
+    ("ಎಷ್ಟು", "how much"), ("ಎಲ್ಲಿದೆ", "where"), ("ಮಾಹಿತಿ", "details"),
+    # Hindi
+    ("शुल्क", "fees"), ("फीस", "fees"), ("हॉस्टल", "hostel"), ("छात्रावास", "hostel"),
+    ("बस", "bus"), ("परिवहन", "transport"), ("पुस्तकालय", "library"), ("लाइब्रेरी", "library"),
+    ("प्लेसमेंट", "placements"), ("प्रवेश", "admission"), ("एडमिशन", "admission"),
+    ("कोर्स", "courses"), ("योग्यता", "eligibility"), ("कटऑफ", "cutoff"),
+    ("रैंक", "rank"), ("पता", "address"), ("संपर्क", "contact"), ("प्रिंसिपल", "principal"),
+    ("छात्रवृत्ति", "scholarship"), ("स्कॉलरशिप", "scholarship"), ("सीएसई", "cse"),
+    ("एमबीए", "mba"), ("डिप्लोमा", "diploma"), ("कितना", "how much"), ("कितनी", "how much"),
+    ("कहाँ", "where"), ("कहां", "where"), ("जानकारी", "details"),
+)
+
+
 def normalize_query(raw_query: str, vocab: set[str] | None = None) -> str:
     """Expands slang/shorthand and fuzzy-corrects typos against the KB vocabulary."""
     cleaned = raw_query.strip().lower()
+    # Translate common Kannada/Hindi voice-transcript keywords before stripping non-ASCII
+    for indic, english in _INDIC_REPLACEMENTS:
+        if indic in cleaned:
+            cleaned = cleaned.replace(indic, f" {english} ")
     # Replace punctuation with spaces while preserving dotted acronyms like b.e. / m.tech
     cleaned = re.sub(r"\bb\.?\s?e\.?(?=\s|$)", " be ", cleaned)
     cleaned = re.sub(r"\bb\.?\s?tech\.?(?=\s|$)", " btech ", cleaned)
@@ -406,18 +509,18 @@ def normalize_query(raw_query: str, vocab: set[str] | None = None) -> str:
         ):
             combined_candidates = list(vocab | set(_ALIAS_MAP.keys()))
             matches = difflib.get_close_matches(
-                single_squashed, combined_candidates, n=1, cutoff=0.72
+                single_squashed, combined_candidates, n=1, cutoff=0.80
             )
             if not matches and squashed != single_squashed:
                 matches = difflib.get_close_matches(
-                    squashed, combined_candidates, n=1, cutoff=0.72
+                    squashed, combined_candidates, n=1, cutoff=0.80
                 )
             # Prefix-assisted fallback for heavily mangled long words (e.g. "transprotation" -> "transport")
-            if not matches and len(single_squashed) >= 6:
+            if not matches and len(single_squashed) >= 7:
                 prefix_matches = [
                     w
                     for w in combined_candidates
-                    if len(w) >= 5
+                    if len(w) >= 6
                     and w[:4] == single_squashed[:4]
                     and difflib.SequenceMatcher(None, single_squashed, w).ratio() >= 0.62
                 ]

@@ -1,5 +1,7 @@
+import json
 import logging
 import re
+from collections.abc import AsyncIterator
 
 import httpx
 
@@ -303,6 +305,8 @@ def build_retrieval_only_answer(question: str, hits: list[SearchHit]) -> str:
 
             if key.startswith("note: verify live figures"):
                 continue
+            if stripped.startswith("[") and "](" in stripped:
+                continue
             if stripped.endswith(":"):
                 continue
             if "placement" in q_lower and not any(w in q_lower for w in ("bus", "transport", "shuttle")):
@@ -414,9 +418,9 @@ def build_retrieval_only_answer(question: str, hits: list[SearchHit]) -> str:
                 )
             return answer
 
-        # Join 2 short sentences smoothly like a person; use clean unnumbered bullets for 3+
+        # Separate 2 short facts with a clean paragraph break; use crisp unnumbered bullets for 3+
         if len(selected) == 2:
-            return "\n".join(selected)
+            return "\n\n".join(selected)
         return "\n".join(f"- {s}" for s in selected)
 
     if "fee" in q_lower and (wants_diploma or wants_mtech):
@@ -427,7 +431,12 @@ def build_retrieval_only_answer(question: str, hits: list[SearchHit]) -> str:
             + (" or +91 9141201834 for Polytechnic)." if wants_diploma else ").")
         )
 
-    return _humanize_line(hits[0].chunk.text.strip())
+    clean_fallback = [
+        ln.strip()
+        for ln in hits[0].chunk.text.splitlines()
+        if ln.strip() and not (ln.strip().startswith("[") and "](" in ln)
+    ]
+    return _humanize_line(clean_fallback[0] if clean_fallback else hits[0].chunk.text.strip())
 
 
 def _format_context(hits: list[SearchHit]) -> str:
@@ -444,6 +453,7 @@ async def generate_llm_answer(
     hits: list[SearchHit],
     settings: Settings,
     history: list[dict[str, str]] | None = None,
+    language: str = "en",
 ) -> tuple[str, str]:
     """Generates a concise, friendly, strictly grounded answer."""
     provider = settings.llm_provider.strip().lower()
@@ -456,11 +466,24 @@ async def generate_llm_answer(
         lines = [f"{m.get('role', 'user').title()}: {m.get('content', '')[:300]}" for m in recent]
         history_block = "Recent conversation:\n" + "\n".join(lines) + "\n\n"
 
+    lang_instruction = ""
+    if language == "kn":
+        lang_instruction = (
+            "Reply naturally in Kannada script while keeping phone numbers, codes, fees, emails, and URLs exact. "
+            "Break longer replies into short lines and bullet points ('- ') with blank lines between sections — "
+            "for contacts, put name, phone, email, and website on separate bullets instead of one long paragraph.\n"
+        )
+    elif language == "hi":
+        lang_instruction = "Reply naturally in Hindi (Devanagari script) while keeping phone numbers, codes, fees, and URLs exact.\n"
+    elif language == "both":
+        lang_instruction = "Reply first in English, then add a Kannada translation section, keeping all numbers/codes/URLs exact.\n"
+
     context = _format_context(hits)
     user_prompt = (
         f"{history_block}"
         f"Context:\n{context}\n\n"
         f"Question: {question}\n\n"
+        f"{lang_instruction}"
         "Answer in simple, direct, natural language like talking to a student. "
         "Do not start sentences with numbers and do not include unrelated details."
     )
@@ -494,11 +517,10 @@ async def generate_llm_answer(
                 )
                 response = await client.post(
                     url,
-                    params={"key": settings.llm_api_key},
+                    headers={"x-goog-api-key": settings.llm_api_key},
                     json={
                         "system_instruction": {"parts": [{"text": SYSTEM_PROMPT}]},
                         "contents": [{"parts": [{"text": user_prompt}]}],
-                        "generationConfig": {"temperature": 0.1},
                     },
                 )
                 response.raise_for_status()
@@ -506,7 +528,103 @@ async def generate_llm_answer(
                 content = data["candidates"][0]["content"]["parts"][0]["text"].strip()
                 if content:
                     return content, "llm"
+    except httpx.HTTPStatusError as exc:
+        logger.warning(
+            "LLM provider '%s' returned HTTP %s, falling back to retrieval_only.",
+            provider,
+            exc.response.status_code,
+        )
     except Exception as exc:
-        logger.warning("LLM provider '%s' failed, falling back to retrieval_only: %s", provider, exc)
+        logger.warning(
+            "LLM provider '%s' failed (%s), falling back to retrieval_only.",
+            provider,
+            type(exc).__name__,
+        )
 
     return build_retrieval_only_answer(question, hits), "retrieval_only"
+
+
+async def stream_gemini_answer(
+    question: str,
+    hits: list[SearchHit],
+    settings: Settings,
+    history: list[dict[str, str]] | None = None,
+    language: str = "en",
+) -> AsyncIterator[str]:
+    """True SSE token streaming from Gemini's streamGenerateContent endpoint."""
+    history_block = ""
+    if history:
+        recent = history[-6:]
+        lines = [f"{m.get('role', 'user').title()}: {m.get('content', '')[:300]}" for m in recent]
+        history_block = "Recent conversation:\n" + "\n".join(lines) + "\n\n"
+
+    lang_instruction = ""
+    if language == "kn":
+        lang_instruction = (
+            "Reply naturally in Kannada script while keeping phone numbers, codes, fees, emails, and URLs exact. "
+            "Break longer replies into short lines and bullet points ('- ') with blank lines between sections — "
+            "for contacts, put name, phone, email, and website on separate bullets instead of one long paragraph.\n"
+        )
+    elif language == "hi":
+        lang_instruction = "Reply naturally in Hindi (Devanagari script) while keeping phone numbers, codes, fees, and URLs exact.\n"
+    elif language == "both":
+        lang_instruction = "Reply first in English, then add a Kannada translation section, keeping all numbers/codes/URLs exact.\n"
+
+    context = _format_context(hits)
+    user_prompt = (
+        f"{history_block}"
+        f"Context:\n{context}\n\n"
+        f"Question: {question}\n\n"
+        f"{lang_instruction}"
+        "Answer in simple, direct, natural language like talking to a student. "
+        "Do not start sentences with numbers and do not include unrelated details."
+    )
+    models_to_try = [settings.llm_model]
+    if settings.llm_model != "gemini-3.5-flash-lite":
+        models_to_try.append("gemini-3.5-flash-lite")
+
+    async with httpx.AsyncClient(timeout=httpx.Timeout(6.0, connect=4.0, read=6.0)) as client:
+        for idx, model_id in enumerate(models_to_try):
+            url = (
+                "https://generativelanguage.googleapis.com/v1beta/models/"
+                f"{model_id}:streamGenerateContent?alt=sse"
+            )
+            emitted_any = False
+            try:
+                async with client.stream(
+                    "POST",
+                    url,
+                    headers={"x-goog-api-key": settings.llm_api_key},
+                    json={
+                        "system_instruction": {"parts": [{"text": SYSTEM_PROMPT}]},
+                        "contents": [{"parts": [{"text": user_prompt}]}],
+                    },
+                ) as response:
+                    response.raise_for_status()
+                    async for raw_line in response.aiter_lines():
+                        if not raw_line.startswith("data:"):
+                            continue
+                        payload_str = raw_line[5:].strip()
+                        if not payload_str or payload_str == "[DONE]":
+                            continue
+                        try:
+                            data = json.loads(payload_str)
+                            parts = data["candidates"][0]["content"]["parts"]
+                            chunk_text = "".join(p.get("text", "") for p in parts)
+                            if chunk_text:
+                                emitted_any = True
+                                yield chunk_text
+                        except (KeyError, IndexError, ValueError):
+                            continue
+                if emitted_any:
+                    return
+            except Exception as exc:
+                logger.warning(
+                    "Gemini stream (%s) failed (%s)%s.",
+                    model_id,
+                    type(exc).__name__,
+                    "; trying fallback" if idx + 1 < len(models_to_try) else "",
+                )
+                if emitted_any:
+                    return
+        raise RuntimeError("All Gemini stream attempts timed out or failed.")

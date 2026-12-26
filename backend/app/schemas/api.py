@@ -22,6 +22,7 @@ class ChatRequest(BaseModel):
     question: str = Field(..., min_length=2, max_length=500)
     session_id: str | None = Field(default=None, max_length=128)
     history: list[ChatHistoryItem] = Field(default_factory=list, max_length=12)
+    language: Literal["auto", "en", "kn", "both"] = "auto"
 
 
 class ChatResponse(BaseModel):
@@ -106,3 +107,57 @@ class HealthResponse(BaseModel):
     embedding_model: str
     indexed_chunks: int
     documents_count: int
+
+
+class CustomQARequest(BaseModel):
+    question_triggers: str = Field(..., min_length=2, max_length=2000)
+    answer: str = Field(..., min_length=2, max_length=5000)
+    category: str = Field(default="General", min_length=1, max_length=80)
+    source_url: str | None = Field(default=None, max_length=500)
+
+
+class CustomQAResponse(BaseModel):
+    id: int
+    question_triggers: str
+    answer: str
+    category: str
+    source_url: str | None = None
+    updated_at: datetime
+
+
+class AnalyticsCountItem(BaseModel):
+    question: str
+    count: int
+
+
+class FeedbackNoteItem(BaseModel):
+    question: str
+    comment: str | None = None
+    created_at: datetime
+
+
+class AdminAnalyticsResponse(BaseModel):
+    total_chats: int
+    grounded_count: int
+    fallback_count: int
+    feedback_up: int
+    feedback_down: int
+    custom_qa_count: int
+    top_questions: list[AnalyticsCountItem] = Field(default_factory=list)
+    unanswered_questions: list[AnalyticsCountItem] = Field(default_factory=list)
+    recent_feedback: list[FeedbackNoteItem] = Field(default_factory=list)
+
+
+class AdmissionEnquiryRequest(BaseModel):
+    name: str = Field(..., min_length=2, max_length=120)
+    phone: str = Field(..., min_length=7, max_length=25)
+    question: str | None = Field(default=None, max_length=500)
+    session_id: str | None = Field(default=None, max_length=128)
+
+
+class AdmissionEnquiryResponse(BaseModel):
+    id: int
+    name: str
+    phone: str
+    question: str | None = None
+    created_at: datetime

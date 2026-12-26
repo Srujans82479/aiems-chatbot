@@ -1,13 +1,14 @@
 from contextlib import asynccontextmanager
+from datetime import datetime, timedelta, timezone
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from app.api.routes import admin, chat, feedback, health
+from app.api.routes import admin, chat, cutoffs, enquiries, feedback, health, transcribe, tts
 from app.core.config import Settings, get_settings
-from app.db.models import Base, get_db
+from app.db.models import Base, ChatInteraction, get_db
 from app.rag.embeddings import EmbeddingProvider
 from app.rag.pipeline import RAGPipeline
 
@@ -29,6 +30,14 @@ def create_app(
     auto_index: bool = True,
 ) -> FastAPI:
     cfg = settings or get_settings()
+    if (
+        cfg.app_env.strip().lower() == "production"
+        and cfg.admin_api_key.strip() == "aiems-dev-admin-key"
+    ):
+        raise RuntimeError(
+            "Refusing to start in production with the default ADMIN_API_KEY. "
+            "Set a strong ADMIN_API_KEY (and optional ADMIN_TOKEN_SECRET) in the environment."
+        )
     eng, session_factory = _make_session_factory(cfg.database_url)
 
     def _override_get_db():
@@ -43,6 +52,16 @@ def create_app(
         import threading
 
         Base.metadata.create_all(bind=eng)
+        if cfg.chat_retention_days > 0:
+            cutoff_dt = datetime.now(timezone.utc) - timedelta(days=cfg.chat_retention_days)
+            try:
+                with session_factory() as db:
+                    db.query(ChatInteraction).filter(
+                        ChatInteraction.created_at < cutoff_dt
+                    ).delete(synchronize_session=False)
+                    db.commit()
+            except Exception:
+                pass
         pipeline = RAGPipeline(settings=cfg, embedding_provider=embedding_provider)
         if auto_index:
             with session_factory() as db:
@@ -52,6 +71,10 @@ def create_app(
                 def _warmup():
                     pipeline.embedding_provider.warmup()
                     pipeline._ensure_qb_vectors()
+                    try:
+                        transcribe._get_whisper_model(cfg.whisper_model)
+                    except Exception:
+                        pass
 
                 threading.Thread(
                     target=_warmup,
@@ -94,21 +117,34 @@ def create_app(
         lifespan=lifespan,
     )
 
+    @app.middleware("http")
+    async def add_security_headers(request: Request, call_next):
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        return response
+
     app.add_middleware(
         CORSMiddleware,
         allow_origins=cfg.cors_origin_list,
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-        allow_headers=["*"],
+        allow_headers=["Content-Type", "Authorization", "X-Admin-API-Key"],
     )
 
     app.dependency_overrides[get_db] = _override_get_db
 
     app.include_router(health.router, prefix="/api")
+    app.include_router(cutoffs.router, prefix="/api")
+    app.include_router(enquiries.router, prefix="/api")
     app.include_router(chat.router, prefix="/api")
     app.include_router(feedback.router, prefix="/api")
+    app.include_router(transcribe.router, prefix="/api")
+    app.include_router(tts.router, prefix="/api")
     app.include_router(admin.auth_router, prefix="/api")
     app.include_router(admin.router, prefix="/api")
+    app.include_router(enquiries.admin_router, prefix="/api")
 
     return app
 
