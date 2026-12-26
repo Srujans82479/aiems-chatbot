@@ -31,6 +31,7 @@ class ChatResponse(BaseModel):
     grounded: bool
     session_id: str
     interaction_id: int
+    related_questions: list[str] = Field(default_factory=list)
 
 
 class FeedbackRequest(BaseModel):
@@ -58,6 +59,17 @@ class ReindexResponse(BaseModel):
     status: str
     documents_indexed: int
     chunks_indexed: int
+
+
+class OfficialSiteSyncResponse(BaseModel):
+    status: str
+    changed: bool
+    pages_checked: int
+    pages_fetched: int
+    synced_at: str
+    documents_indexed: int
+    chunks_indexed: int
+    errors: list[str] = Field(default_factory=list)
 
 
 class AdminLoginRequest(BaseModel):

@@ -5,6 +5,7 @@ import {
   Eye,
   EyeOff,
   FileText,
+  Globe,
   Lock,
   LogOut,
   Pencil,
@@ -22,6 +23,7 @@ import {
   readAdminDocument,
   reindexAdminKnowledgeBase,
   saveAdminNote,
+  syncOfficialWebsite,
   uploadAdminFile,
   type AdminDocument,
 } from '@/services/chatApi';
@@ -275,6 +277,32 @@ export function AdminPanel({ onBackToChat, onKnowledgeUpdated }: AdminPanelProps
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Re-index failed.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSyncOfficialSite = async () => {
+    if (!token) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await syncOfficialWebsite(token);
+      await loadDocuments(token);
+      onKnowledgeUpdated();
+      if (res.pages_fetched === 0) {
+        setError('Could not reach aiems.edu.in right now. Previous data was kept safely.');
+      } else if (res.changed) {
+        showSuccess(
+          `Synced ${res.pages_fetched}/${res.pages_checked} pages & updated index (${res.documents_indexed} docs).`,
+        );
+      } else {
+        showSuccess(
+          `Official site already up to date (${res.pages_fetched}/${res.pages_checked} pages checked).`,
+        );
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Website sync failed.');
     } finally {
       setBusy(false);
     }
@@ -550,6 +578,17 @@ export function AdminPanel({ onBackToChat, onKnowledgeUpdated }: AdminPanelProps
           >
             <RefreshCw className={`h-3.5 w-3.5 ${busy ? 'animate-spin' : ''}`} />
             Re-index
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => void handleSyncOfficialSite()}
+            disabled={busy}
+            title="Fetch latest public pages from aiems.edu.in"
+          >
+            <Globe className="h-3.5 w-3.5" />
+            Sync Site
           </Button>
         </div>
       </div>

@@ -40,14 +40,49 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        import threading
+
         Base.metadata.create_all(bind=eng)
         pipeline = RAGPipeline(settings=cfg, embedding_provider=embedding_provider)
         if auto_index:
             with session_factory() as db:
                 pipeline.ensure_ready(db)
+            # Pre-warm embedding model + question bank vectors in background for instant replies
+            if embedding_provider is None and hasattr(pipeline.embedding_provider, "warmup"):
+                def _warmup():
+                    pipeline.embedding_provider.warmup()
+                    pipeline._ensure_qb_vectors()
+
+                threading.Thread(
+                    target=_warmup,
+                    name="aura-model-warmup",
+                    daemon=True,
+                ).start()
+            # Periodically sync changes from official https://aiems.edu.in/ in background
+            if cfg.official_site_sync_enabled and cfg.official_site_sync_interval_seconds >= 60:
+                stop_sync = threading.Event()
+
+                def _periodic_site_sync():
+                    while not stop_sync.wait(cfg.official_site_sync_interval_seconds):
+                        try:
+                            with session_factory() as db:
+                                pipeline.sync_official_site(db)
+                        except Exception:
+                            pass
+
+                sync_thread = threading.Thread(
+                    target=_periodic_site_sync,
+                    name="aura-official-site-sync",
+                    daemon=True,
+                )
+                sync_thread.start()
+                app.state._stop_site_sync = stop_sync
         app.state.settings = cfg
         app.state.rag_pipeline = pipeline
         yield
+        stopper = getattr(app.state, "_stop_site_sync", None)
+        if stopper is not None:
+            stopper.set()
 
     app = FastAPI(
         title=cfg.app_name,

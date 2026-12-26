@@ -47,6 +47,16 @@ class Settings(BaseSettings):
     admin_api_key: str = "aiems-dev-admin-key"
     admin_token_ttl_seconds: int = 12 * 60 * 60  # 12 hours
 
+    # Periodic live sync from official https://aiems.edu.in/ pages
+    official_site_sync_enabled: bool = True
+    official_site_sync_interval_seconds: int = 6 * 60 * 60  # every 6 hours
+    official_site_urls: str = ""  # comma-separated override (must stay on aiems.edu.in)
+
+    @property
+    def official_site_url_list(self) -> list[str] | None:
+        items = [u.strip() for u in self.official_site_urls.split(",") if u.strip()]
+        return items or None
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]

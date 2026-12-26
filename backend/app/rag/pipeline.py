@@ -1,9 +1,13 @@
+import hashlib
+import json
 import re
+import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal
 
+import numpy as np
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
@@ -11,11 +15,16 @@ from app.db.models import DocumentRecord
 from app.rag.chunker import TextChunk, chunk_document
 from app.rag.context_resolver import resolve_followup_query
 from app.rag.embeddings import EmbeddingProvider, SentenceTransformerEmbeddingProvider
+from app.rag.followups import build_related_questions
 from app.rag.homepage_sync import sync_homepage_data_to_kb
 from app.rag.llm import generate_llm_answer
 from app.rag.loader import load_directory
+from app.rag.official_site_sync import OfficialSyncResult, sync_official_website_to_kb
 from app.rag.query_normalizer import build_vocab_from_texts, normalize_query
+from app.rag.question_bank import QUESTION_BANK, QAEntry
 from app.rag.vectorstore import FaissVectorStore, SearchHit
+
+_SHORT_DOMAIN_TOKENS = {"be", "ug", "pg", "cs", "ec", "me", "ce", "am", "is", "ai", "ml", "ig", "fb", "mt", "bh", "gh"}
 
 _STOP_WORDS = {
     "a", "an", "the", "is", "are", "was", "were", "be", "been", "being", "do", "does", "did",
@@ -29,9 +38,31 @@ _STOP_WORDS = {
 }
 
 
+def _clean_phrase(text: str) -> str:
+    s = text.strip().lower()
+    s = re.sub(r"\bb\.?\s?e\.?(?=\s|$|[?!.,])", "be", s)
+    s = re.sub(r"\bb\.?\s?tech\.?(?=\s|$|[?!.,])", "btech", s)
+    s = re.sub(r"\bm\.?\s?tech\.?(?=\s|$|[?!.,])", "mtech", s)
+    s = re.sub(r"\bph\.?\s?d\.?(?=\s|$|[?!.,])", "phd", s)
+    s = re.sub(r"\bm\.?\s?sc\.?(?=\s|$|[?!.,])", "msc", s)
+    s = re.sub(r"ai\s*&\s*ml", "aiml", s)
+    s = re.sub(r"e\s*&\s*c", "ece", s)
+    s = re.sub(r"t\s*&\s*p", "tpo", s)
+    s = re.sub(r"wi-?fi", "wifi", s)
+    s = re.sub(r"[^a-z0-9\s+]", " ", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
 def _extract_focus_terms(text: str) -> set[str]:
-    tokens = re.findall(r"[a-zA-Z0-9]+", text.lower())
-    return {t for t in tokens if len(t) >= 3 and t not in _STOP_WORDS}
+    cleaned = _clean_phrase(text)
+    tokens = cleaned.split()
+    out: set[str] = set()
+    for t in tokens:
+        if t in _SHORT_DOMAIN_TOKENS:
+            out.add(t)
+        elif len(t) >= 3 and t not in _STOP_WORDS:
+            out.add(t)
+    return out
 
 
 def _has_lexical_grounding(question: str, hits: list[SearchHit]) -> bool:
@@ -53,6 +84,47 @@ def _has_lexical_grounding(question: str, hits: list[SearchHit]) -> bool:
     return False
 
 
+# Maps auto-synced homepage sections (`website_live_sync.txt`) to overlapping QAEntry topic IDs.
+# Whenever a developer edits one of these sections in `frontend/src/data/homepageData.ts`,
+# AURA automatically bypasses the static QA answer for those topics and reads the live edit!
+_LIVE_SYNC_SECTION_TOPICS: dict[str, set[str]] = {
+    "Homepage Contact & Location:": {"contact_details", "location_address", "principal"},
+    "Vision (Homepage):": {"vision"},
+    "Mission (Homepage):": {"mission"},
+    "Why Choose AIEMS (Homepage Highlights):": {"why_choose_aiems"},
+    "BVVS & About AIEMS (Homepage):": {"bvvs_trust", "about_aiems"},
+}
+
+
+def _extract_live_sync_section_hashes(path: Path) -> dict[str, str]:
+    """Computes SHA-256 hashes for each section in `website_live_sync.txt`."""
+    if not path.exists():
+        return {}
+    text = path.read_text(encoding="utf-8", errors="replace")
+    headers = list(_LIVE_SYNC_SECTION_TOPICS.keys()) + ["News & Updates (Homepage):"]
+    out: dict[str, str] = {}
+    current_header: str | None = None
+    buf: list[str] = []
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if line in headers:
+            if current_header in _LIVE_SYNC_SECTION_TOPICS:
+                content = "\n".join(buf).strip()
+                out[f"__live_sync__:{current_header}"] = hashlib.sha256(
+                    content.encode("utf-8")
+                ).hexdigest()
+            current_header = line
+            buf = []
+        elif current_header is not None:
+            buf.append(line)
+    if current_header in _LIVE_SYNC_SECTION_TOPICS:
+        content = "\n".join(buf).strip()
+        out[f"__live_sync__:{current_header}"] = hashlib.sha256(
+            content.encode("utf-8")
+        ).hexdigest()
+    return out
+
+
 @dataclass
 class RAGAnswer:
     answer: str
@@ -60,6 +132,7 @@ class RAGAnswer:
     mode: Literal["retrieval_only", "llm", "fallback"]
     grounded: bool
     top_score: float | None
+    related_questions: list[str]
 
 
 class RAGPipeline:
@@ -80,6 +153,170 @@ class RAGPipeline:
         self._vocab: set[str] = set()
         self._kb_signature: tuple = ()
         self._homepage_mtime_ns: int | None = None
+        self._last_sync_check: float = 0.0
+        self._baseline_hashes_path = Path(settings.faiss_index_dir) / "kb_baseline_hashes.json"
+        self._baseline_hashes: dict[str, str] = {}
+        self._overridden_live_topics: set[str] = set()
+        self.last_official_sync: OfficialSyncResult | None = None
+        # Precomputed Question Bank lookup structures for fast exact + semantic intent matching
+        self._qb_exact: dict[str, QAEntry] = {}
+        self._qb_token_sets: list[tuple[frozenset[str], QAEntry]] = []
+        self._qb_texts: list[str] = []
+        self._qb_entries: list[QAEntry] = []
+        self._qb_vectors: np.ndarray | None = None
+        self._build_qb_lookup()
+
+    def _build_qb_lookup(self) -> None:
+        for entry in QUESTION_BANK:
+            for q in entry.questions:
+                cq = _clean_phrase(q)
+                if not cq:
+                    continue
+                self._qb_exact[cq] = entry
+                toks = frozenset(cq.split())
+                if toks:
+                    self._qb_token_sets.append((toks, entry))
+                self._qb_texts.append(cq)
+                self._qb_entries.append(entry)
+
+    def _file_sha256(self, path: Path) -> str:
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+
+    def _refresh_live_sync_overrides(self) -> None:
+        """Marks any QAEntry topics whose `homepageData.ts` section changed since baseline."""
+        if not self._baseline_hashes:
+            self._overridden_live_topics = set()
+            return
+        current_sections = _extract_live_sync_section_hashes(
+            self.kb_dir / "website_live_sync.txt"
+        )
+        overridden: set[str] = set()
+        for header, topic_ids in _LIVE_SYNC_SECTION_TOPICS.items():
+            key = f"__live_sync__:{header}"
+            base_hash = self._baseline_hashes.get(key)
+            cur_hash = current_sections.get(key)
+            if base_hash and cur_hash and base_hash != cur_hash:
+                overridden.update(topic_ids)
+        self._overridden_live_topics = overridden
+
+    def _load_or_init_baseline_hashes(self) -> None:
+        if self._baseline_hashes_path.exists():
+            try:
+                self._baseline_hashes = json.loads(
+                    self._baseline_hashes_path.read_text(encoding="utf-8")
+                )
+                self._refresh_live_sync_overrides()
+                return
+            except Exception:
+                pass
+        # Snapshot initial default KB hashes so future admin/homepage edits override static QA
+        hashes: dict[str, str] = {}
+        if self.kb_dir.exists():
+            for p in sorted(self.kb_dir.iterdir()):
+                if p.is_file() and p.suffix.lower() in {".txt", ".pdf"}:
+                    hashes[p.name] = self._file_sha256(p)
+        hashes.update(
+            _extract_live_sync_section_hashes(self.kb_dir / "website_live_sync.txt")
+        )
+        self._baseline_hashes = hashes
+        self._overridden_live_topics = set()
+        try:
+            self._baseline_hashes_path.parent.mkdir(parents=True, exist_ok=True)
+            self._baseline_hashes_path.write_text(json.dumps(hashes, indent=2), encoding="utf-8")
+        except Exception:
+            pass
+
+    def _is_entry_overridden(self, entry: QAEntry) -> bool:
+        """True if the entry's KB file OR its homepageData.ts section changed since baseline."""
+        if entry.topic_id in self._overridden_live_topics:
+            return True
+        if not self._baseline_hashes or entry.source_file not in self._baseline_hashes:
+            # Custom test KB or newly uploaded KB -> always defer to live FAISS chunks
+            return True
+        target = self.kb_dir / entry.source_file
+        if not target.exists():
+            return True
+        return self._file_sha256(target) != self._baseline_hashes[entry.source_file]
+
+    def _ensure_qb_vectors(self) -> np.ndarray | None:
+        if self._qb_vectors is not None:
+            return self._qb_vectors
+        if not self._qb_texts:
+            return None
+        try:
+            self._qb_vectors = self.embedding_provider.embed_texts(self._qb_texts)
+        except Exception:
+            return None
+        return self._qb_vectors
+
+    def _match_question_bank(self, raw_question: str, normalized_question: str) -> QAEntry | None:
+        """Matches short forms, typos, and paraphrases against QUESTION_BANK cleanly."""
+        if not self._baseline_hashes:
+            return None
+
+        raw_clean = _clean_phrase(raw_question)
+        norm_clean = _clean_phrase(normalized_question)
+        combined_low = f" {raw_clean} {norm_clean} "
+
+        # Guard: if query contains unrelated out-of-scope words (e.g. mars, cake, submarine), reject!
+        out_of_scope_words = (
+            "mars", "marz", "submarine", "submrne", "spaceship", "moon", "nasa", "fifa",
+            "cake", "pizza", "recipe", "cricket", "football", "bitcoin", "crypto", "weather",
+            "movie", "song", "olympic", "swimming", "diving", "pool", "alien", "rocket",
+        )
+        if any(f" {w} " in combined_low for w in out_of_scope_words):
+            return None
+
+        def allowed(entry: QAEntry) -> bool:
+            if self._is_entry_overridden(entry):
+                return False
+            for fk in entry.forbidden_keywords:
+                if re.search(rf"\b{re.escape(fk)}\b", raw_clean) or re.search(
+                    rf"\b{re.escape(fk)}\b", norm_clean
+                ):
+                    return False
+            return True
+
+        # 1. Exact phrase match on raw cleaned query (handles "b.e details?", "ug", "be", "cse", "hstl", etc.)
+        for cand in (raw_clean, norm_clean):
+            if cand in self._qb_exact and allowed(self._qb_exact[cand]):
+                return self._qb_exact[cand]
+
+        # 2. Strip generic filler ("what is", "tell me", "of", "the", "for", "aiems") and re-check exact
+        raw_stripped = " ".join(
+            t for t in raw_clean.split() if t in _SHORT_DOMAIN_TOKENS or (t not in _STOP_WORDS and len(t) >= 2)
+        )
+        norm_stripped = " ".join(
+            t for t in norm_clean.split() if t in _SHORT_DOMAIN_TOKENS or (t not in _STOP_WORDS and len(t) >= 2)
+        )
+        for cand in (raw_stripped, norm_stripped):
+            if cand and cand in self._qb_exact and allowed(self._qb_exact[cand]):
+                return self._qb_exact[cand]
+
+        # 3. Order-independent token-set match (e.g. "details be" == "be details")
+        for cand_str in (raw_stripped, norm_stripped, raw_clean):
+            cand_set = frozenset(cand_str.split())
+            if not cand_set:
+                continue
+            for q_set, entry in self._qb_token_sets:
+                if cand_set == q_set and allowed(entry):
+                    return entry
+
+        # 4. Semantic cosine search over all 450+ canonical question-bank variants
+        q_vecs = self._ensure_qb_vectors()
+        if q_vecs is None or q_vecs.size == 0:
+            return None
+        query_vec = self.embedding_provider.embed_texts([norm_clean or raw_clean])
+        sims = q_vecs @ query_vec[0]
+        order = np.argsort(sims)[::-1][:10]
+        for idx in order:
+            score = float(sims[idx])
+            if score < 0.72:
+                break
+            entry = self._qb_entries[int(idx)]
+            if allowed(entry):
+                return entry
+        return None
 
     @property
     def indexed_chunks(self) -> int:
@@ -106,16 +343,31 @@ class RAGPipeline:
         if not self.vectorstore.load():
             self.reindex_all(db)
         else:
-            self._refresh_vocab()
-            self._kb_signature = self._compute_kb_signature()
-            self.sync_if_changed(db)
+            indexed_files = {c.source_file for c in self.vectorstore._chunks}
+            disk_files = {
+                p.name
+                for p in self.kb_dir.iterdir()
+                if p.is_file() and p.suffix.lower() in {".txt", ".pdf"}
+            } if self.kb_dir.exists() else set()
+            if indexed_files != disk_files:
+                self.reindex_all(db)
+            else:
+                self._refresh_vocab()
+                self._kb_signature = self._compute_kb_signature()
+                self.sync_if_changed(db)
+        self._load_or_init_baseline_hashes()
 
-    def sync_if_changed(self, db: Session) -> bool:
+    def sync_if_changed(self, db: Session, force: bool = False) -> bool:
         """Real-time sync: detects edits to homepageData.ts OR knowledge_base/*.txt|*.pdf.
 
-        Takes <0.2ms when nothing changed; auto-reindexes FAISS seamlessly when saved.
-        Returns True if a re-index ran.
+        Throttled to at most one stat pass per second during normal traffic so chat stays fast;
+        auto-reindexes FAISS seamlessly when a file actually changes.
         """
+        now = time.monotonic()
+        if not force and (now - self._last_sync_check) < 1.0:
+            return False
+        self._last_sync_check = now
+
         changed = False
         if self.homepage_data_path and self.homepage_data_path.exists():
             mtime_ns = self.homepage_data_path.stat().st_mtime_ns
@@ -127,8 +379,21 @@ class RAGPipeline:
         current_sig = self._compute_kb_signature()
         if changed or current_sig != self._kb_signature:
             self.reindex_all(db)
+            self._refresh_live_sync_overrides()
             return True
         return False
+
+    def sync_official_site(self, db: Session) -> tuple[OfficialSyncResult, int, int]:
+        """Pulls latest visible text from https://aiems.edu.in/ and reindexes if changed."""
+        result = sync_official_website_to_kb(
+            self.kb_dir,
+            urls=self.settings.official_site_url_list,
+        )
+        self.last_official_sync = result
+        if result.changed:
+            docs_count, chunks_count = self.reindex_all(db)
+            return result, docs_count, chunks_count
+        return result, db.query(DocumentRecord).count(), self.indexed_chunks
 
     def reindex_all(self, db: Session) -> tuple[int, int]:
         """Reads all .txt/.pdf files in knowledge_base/, chunks, embeds, indexes into FAISS & DB."""
@@ -198,7 +463,19 @@ class RAGPipeline:
         # and degree-level fee chunks when a B.E. branch fee is asked (e.g. "ece fee" -> B.E. fee).
         candidate_by_id = {h.chunk.chunk_id: h for h in raw_hits}
         q_low_pre = question.lower()
-        _be_terms_pre = ("b.e.", "btech", "cse", "ise", "ece", "aiml", "mech", "mechanical", "civil")
+        _be_terms_pre = (
+            "b.e.",
+            "btech",
+            "engineering",
+            "engg",
+            "cse",
+            "ise",
+            "ece",
+            "aiml",
+            "mech",
+            "mechanical",
+            "civil",
+        )
         wants_be_fee = (
             "fee" in q_low_pre
             and any(t in q_low_pre for t in _be_terms_pre)
@@ -237,7 +514,19 @@ class RAGPipeline:
             q_low = question.lower()
             if "fee" in q_low and ("rs " in low or "fee structure" in low):
                 bonus += 0.28
-            _be_terms = ("b.e.", "btech", "cse", "ise", "ece", "aiml", "mech", "mechanical", "civil")
+            _be_terms = (
+                "b.e.",
+                "btech",
+                "engineering",
+                "engg",
+                "cse",
+                "ise",
+                "ece",
+                "aiml",
+                "mech",
+                "mechanical",
+                "civil",
+            )
             if (
                 "fee" in q_low
                 and any(t in q_low for t in _be_terms)
@@ -263,6 +552,9 @@ class RAGPipeline:
                 bonus += 0.20
             if "intake" in q_low and "approved intake" in low:
                 bonus += 0.18
+            # Prioritize freshly edited homepage live-sync content over older static KB files
+            if self._overridden_live_topics and hit.chunk.source_file == "website_live_sync.txt":
+                bonus += 0.35
 
             hybrid_score = min(1.0, hit.score + coverage * 0.28 + bonus)
 
@@ -290,14 +582,50 @@ class RAGPipeline:
         self, question: str, history: list[dict[str, str]] | None = None
     ) -> RAGAnswer:
         effective_question, used_context = resolve_followup_query(question, history)
+        normalized = normalize_query(effective_question, self._vocab)
+
+        # Try comprehensive verified Question Bank first (exact + short-form + semantic vector match).
+        # Automatically defers to live FAISS chunks if the topic's source file was edited by an admin!
+        qa_entry = self._match_question_bank(effective_question, normalized)
+        if qa_entry is not None:
+            fake_hit = SearchHit(
+                chunk=TextChunk(
+                    chunk_id=qa_entry.topic_id,
+                    text=qa_entry.answer,
+                    title=qa_entry.title,
+                    source_file=qa_entry.source_file,
+                    category=qa_entry.category,
+                    source_url=qa_entry.source_url,
+                ),
+                score=0.95,
+            )
+            sources = [
+                {
+                    "title": qa_entry.title,
+                    "source_file": qa_entry.source_file,
+                    "source_url": qa_entry.source_url,
+                    "category": qa_entry.category,
+                    "excerpt": qa_entry.answer[:240],
+                    "score": 0.95,
+                }
+            ]
+            return RAGAnswer(
+                answer=qa_entry.answer,
+                sources=sources,
+                mode="retrieval_only",
+                grounded=True,
+                top_score=0.95,
+                related_questions=build_related_questions(
+                    effective_question, [fake_hit], history
+                ),
+            )
+
         hits = self.retrieve(effective_question)
         if not hits:
             return RAGAnswer(
                 answer=(
-                    "I don't have verified information in AURA's AIEMS knowledge base to answer "
-                    "that question accurately.\n\n"
-                    "Please check the official website at https://aiems.edu.in/ or contact the "
-                    "college office directly:\n"
+                    "I don't have information on that right now.\n\n"
+                    "Please check https://aiems.edu.in/ or contact the college office directly:\n"
                     "- **Phone:** +91 9036568150, +91 9141201831\n"
                     "- **Email:** principal@aiems.edu.in"
                 ),
@@ -305,6 +633,7 @@ class RAGPipeline:
                 mode="fallback",
                 grounded=False,
                 top_score=None,
+                related_questions=build_related_questions(effective_question, [], history),
             )
 
         answer_text, mode_used = await generate_llm_answer(
@@ -334,4 +663,5 @@ class RAGPipeline:
             mode=mode_used,  # type: ignore[arg-type]
             grounded=True,
             top_score=round(hits[0].score, 4),
+            related_questions=build_related_questions(effective_question, hits, history),
         )

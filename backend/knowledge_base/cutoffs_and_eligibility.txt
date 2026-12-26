@@ -1,0 +1,72 @@
+TITLE: Eligibility Criteria, KCET/COMEDK/PGCET Cutoffs & Rank Options
+CATEGORY: Admissions
+SOURCE_URL: https://aiems.edu.in/admissions/
+
+Note on Cutoff Sources:
+AIEMS's own website publishes entrance codes and seat matrix, not round-wise closing ranks. The cutoff ranks below are compiled from public counselling trackers (Shiksha, Careers360, Collegedunia, KeyExamDates, EdCore, and TurtleEdu) based on KEA/COMEDK data. Exact ranks vary by round, category (GM, 2A, 2B, 3A, 3B, SC, ST, Rural/HK), and year — always verify final figures on https://cetonline.karnataka.gov.in/kea/ and https://www.comedk.org/.
+
+B.E. Eligibility (4 years):
+- Passed 2nd PUC / Class 12 (or equivalent) with English as a language.
+- Physics and Mathematics as compulsory subjects, plus one optional subject: Chemistry, Computer Science, Electronics, Bio-Technology, or Biology.
+- Minimum 45% aggregate in optional subjects for General category (40% for SC, ST, and OBC categories of Karnataka).
+- Admission via KCET (45%, code E168), COMEDK UGET (30%, code E203), or Management Quota (25%).
+
+B.E. Lateral Entry Eligibility (direct 2nd year / 3rd semester):
+- Passed a 3-year Diploma in Engineering from a DTE/VTU-approved board, OR hold a B.Sc. degree with Mathematics at graduation level.
+- Admission via Karnataka DCET or management admission.
+
+MBA Eligibility (2 years):
+- Recognized Bachelor's degree (10+2+3 or 10+2+4 pattern) in any discipline.
+- Minimum 50% aggregate marks (45% for reserved categories). Final-year students may apply provisionally.
+- Entrance exams accepted: Karnataka PGCET (code B117), KMAT, or CMAT; plus Management Quota (50% PGCET / 50% Management).
+
+M.Tech Eligibility (2 years):
+- Relevant B.E. / B.Tech degree from a recognized university meeting VTU and AICTE minimum marks/CGPA criteria.
+- Specialisations: CSE (AI & ML) and VLSI Design & Embedded Systems (18 seats each).
+- Admission via Karnataka PGCET or GATE.
+
+Diploma / Polytechnic Eligibility (3 years):
+- Passed SSLC / Class 10 (or equivalent) from a recognized board.
+- Offered in Civil, CSE, ECE, and Mechanical (60 seats each). Merit-based / direct institute admission.
+
+KCET Cutoff Ranks for AIEMS (KEA Code: E168, General Merit - GM):
+KCET 2025 Closing Ranks (GM):
+- Computer Science & Engineering (CSE): ~71,980 (Round 1) | ~1,03,159 (Round 2) | ~2,28,555 (Final / Round 3)
+- Artificial Intelligence & Machine Learning (AI & ML): ~60,921 (Round 1) | ~89,278 (Round 2) | ~2,60,927 (Final / Round 3)
+- Information Science & Engineering (ISE): ~84,404 (Round 1) | ~1,34,775 (Round 2) | ~2,13,400 (Final / Round 3)
+- Electronics & Communication Engineering (ECE): ~83,009 (Round 1) | ~1,26,992 (Round 2) | ~2,41,429 (Final / Round 3)
+- Mechanical Engineering: ~1,44,054 (Round 1)
+- Civil Engineering: ~1,41,360 (Round 1)
+
+KCET 2026 Closing Ranks (GM, provisional up to Round 2):
+- AI & ML: ~1,29,645
+- CSE: ~1,46,117
+- ECE: ~1,81,665
+- Mechanical Engineering: ~2,58,028
+- Civil Engineering: ~2,73,184
+
+KCET 2024 Round 1 Reference (GM):
+- CSE: ~83,253 | AI & ML: ~1,00,460 | ISE: ~91,090 | ECE: ~1,15,989
+
+COMEDK UGET Cutoff Ranks for AIEMS (Code: E203, General Merit):
+COMEDK 2025 Closing Ranks (approx. final rounds):
+- CSE: ~1,10,891 (2024: ~88,961 Round 1, ~1,00,080 final)
+- AI & ML: ~81,494
+- ISE: ~74,414
+- ECE: ~1,03,927
+- Mechanical Engineering: ~87,491
+- Civil Engineering: ~81,346 (trend estimate)
+
+Karnataka PGCET Cutoff Ranks for MBA (Code: B117):
+- GM category: ~22,449 (2024) and ~27,471 (2025 Round 1).
+- Reserved category examples (varies by round): 3AG ~24,338–26,157; 3BG ~24,647–26,134; 2AG ~25,101–30,820; SC/ST ~28,000–31,800+.
+
+Options Around a 2,00,000 KCET Rank (Other Options if CSE Closes Earlier):
+- In KCET 2025 Final / Extended Round (GM), CSE (~2,28,555), AI & ML (~2,60,927), ISE (~2,13,400), and ECE (~2,41,429) all closed past 2,00,000.
+- In KCET 2026 provisional Round 1/2 GM data, CSE closed earlier (~1,46,117), AI & ML (~1,29,645), and ECE (~1,81,665), while Mechanical (~2,58,028) and Civil (~2,73,184) remained past 2,00,000.
+- If CSE closes before your rank in an earlier round, you can:
+  - Wait for Round 2 or Extended Round (Round 3), where AIEMS GM cutoffs usually widen significantly.
+  - Select related branches at AIEMS such as AI & ML, ISE, ECE, Mechanical, or Civil during KEA option entry.
+  - Check reserved category, Rural, or Hyderabad-Karnataka quotas (which generally allow higher closing ranks than GM).
+  - Apply through COMEDK UGET (code E203, 30% seats) or Management Quota (25% seats; call +91 9036568150 / +91 9141201831).
+  - Consider the 3-year Diploma / Polytechnic route (call +91 9141201834) followed by DCET lateral entry into 2nd year B.E.

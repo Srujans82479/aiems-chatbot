@@ -11,7 +11,7 @@ class EmbeddingProvider(ABC):
 
 
 class SentenceTransformerEmbeddingProvider(EmbeddingProvider):
-    """Loads `all-MiniLM-L6-v2` lazily so startup is snappy and thread-safe."""
+    """Loads `all-MiniLM-L6-v2` preferring local cache to avoid slow network checks."""
 
     def __init__(self, model_name: str = "sentence-transformers/all-MiniLM-L6-v2"):
         self.model_name = model_name
@@ -24,8 +24,17 @@ class SentenceTransformerEmbeddingProvider(EmbeddingProvider):
                 if self._model is None:
                     from sentence_transformers import SentenceTransformer
 
-                    self._model = SentenceTransformer(self.model_name)
+                    try:
+                        # Instant offline load when already cached (skips slow HF Hub HTTP pings)
+                        self._model = SentenceTransformer(self.model_name, local_files_only=True)
+                    except Exception:
+                        self._model = SentenceTransformer(self.model_name)
         return self._model
+
+    def warmup(self) -> None:
+        self._get_model()
+        # Run one tiny dummy encode so PyTorch CPU kernels are initialized before real traffic
+        self.embed_texts(["AIEMS"])
 
     def embed_texts(self, texts: list[str]) -> np.ndarray:
         if not texts:

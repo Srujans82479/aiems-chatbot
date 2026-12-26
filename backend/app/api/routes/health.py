@@ -12,7 +12,7 @@ router = APIRouter(tags=["health"])
 def health_check(request: Request, db: Session = Depends(get_db)) -> HealthResponse:
     settings = getattr(request.app.state, "settings", None) or get_settings()
     pipeline = request.app.state.rag_pipeline
-    pipeline.sync_if_changed(db)
+    pipeline.sync_if_changed(db, force=True)
     docs_count = db.query(DocumentRecord).count()
     return HealthResponse(
         status="ok",

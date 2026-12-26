@@ -81,6 +81,7 @@ def test_client(tmp_path):
         llm_provider="retrieval_only",
         admin_api_key="test-secret-key",
         min_similarity_score=0.25,
+        official_site_sync_enabled=False,
     )
     app = create_app(settings=settings, embedding_provider=DeterministicTestEmbeddings())
     with TestClient(app) as client:
@@ -146,7 +147,7 @@ def test_chat_handles_unavailable_information_honestly(test_client):
     assert body["grounded"] is False
     assert body["mode"] == "fallback"
     assert body["sources"] == []
-    assert "don't have verified information" in body["answer"].lower()
+    assert "don't have information on that right now" in body["answer"].lower()
 
 
 def test_chat_stream_endpoint_emits_sse_events(test_client):
@@ -321,6 +322,15 @@ def test_context_resolver_follows_up_and_switches_topics():
     assert used6 is True
     assert "civil" in q6.lower() and "fee" in q6.lower()
 
+    # Eligibility regression test: must NEVER rewrite "eligibility" to "bus routes"!
+    q7, used7 = resolve_followup_query("how about the eligibility", history)
+    assert "routes" not in q7.lower()
+    assert "eligibility" in q7.lower() and "cse" in q7.lower()
+
+    q8, _ = resolve_followup_query("how about the eligibility", [])
+    assert q8 == "how about the eligibility"
+    assert "routes" not in q8.lower()
+
 
 def test_realtime_sync_detects_homepage_and_kb_edits(tmp_path):
     kb_dir = tmp_path / "kb"
@@ -340,6 +350,7 @@ def test_realtime_sync_detects_homepage_and_kb_edits(tmp_path):
         llm_provider="retrieval_only",
         admin_api_key="test-secret-key",
         min_similarity_score=0.25,
+        official_site_sync_enabled=False,
     )
     app = create_app(settings=settings, embedding_provider=DeterministicTestEmbeddings())
     with TestClient(app) as client:
@@ -372,3 +383,154 @@ def test_realtime_sync_detects_homepage_and_kb_edits(tmp_path):
         )
         h3 = client.get("/api/health").json()
         assert h3["documents_count"] == 2
+
+
+def test_question_bank_matches_short_forms_and_b_e_details():
+    from app.rag.pipeline import RAGPipeline
+
+    settings = Settings(
+        knowledge_base_dir=str(
+            __import__("pathlib").Path(__file__).resolve().parent.parent / "knowledge_base"
+        ),
+        faiss_index_dir=str(
+            __import__("pathlib").Path(__file__).resolve().parent.parent / "data" / "faiss_index"
+        ),
+    )
+    pipe = RAGPipeline(settings=settings, embedding_provider=DeterministicTestEmbeddings())
+    pipe._load_or_init_baseline_hashes()
+
+    for query, expected_topic in [
+        ("B.e details?", "be_details"),
+        ("ug", "be_details"),
+        ("btech", "be_details"),
+        ("fee of engineering", "be_fee"),
+        ("wt is the fee for cse", "be_fee"),
+        ("mba feez", "mba_fee"),
+        ("dip info", "diploma_details"),
+        ("poly", "diploma_details"),
+        ("gh rules", "girls_hostel_rules"),
+        ("bh rules", "boys_hostel_rules"),
+        ("lib timings", "library_timings"),
+        ("tpo", "placements_overview"),
+        ("pkg", "placement_packages"),
+        ("ig", "social_and_links"),
+        ("bvvs", "bvvs_trust"),
+        ("dcet", "lateral_entry"),
+        ("pbl", "best_practices"),
+        ("how about the eligibility", "be_eligibility"),
+        ("mba eligibility", "mba_eligibility"),
+        ("mtech eligibility", "mtech_eligibility"),
+        ("diploma eligibility", "diploma_eligibility"),
+        ("what was the cut off rank for cs last year", "cse_cutoff"),
+        ("kcet cutoff", "kcet_cutoff_all"),
+        ("comedk cutoff", "comedk_cutoff"),
+        ("pgcet cutoff", "pgcet_mba_cutoff"),
+        ("what are my other options for a 2 lakh rank", "rank_2_lakh_options"),
+    ]:
+        entry = pipe._match_question_bank(query, query)
+        assert entry is not None, f"No match for {query!r}"
+        assert entry.topic_id == expected_topic, f"{query!r} matched {entry.topic_id}, expected {expected_topic}"
+
+    # Out-of-scope must NEVER match the question bank
+    assert pipe._match_question_bank("Does AIEMS have a submarine on Mars?", "mars submarine") is None
+    assert pipe._match_question_bank("recipe for chocolate cake", "recipe for chocolate cake") is None
+
+
+def test_homepage_section_edit_overrides_static_qa_and_official_sync_helpers(tmp_path, monkeypatch):
+    import os
+
+    from app.rag.official_site_sync import (
+        OfficialSyncResult,
+        _is_allowed_url,
+        extract_clean_text_from_html,
+    )
+    from app.rag.pipeline import RAGPipeline
+
+    # 1. HTML extractor strips scripts/nav/footer and allowlist blocks external/http URLs
+    html = (
+        "<html><head><script>alert(1)</script><style>body{}</style></head>"
+        "<body><header><nav>Menu Home About Contact</nav></header>"
+        "<main><h1>Admissions Open 2027</h1><p>New B.E. batch registrations start June 2027.</p></main>"
+        "<footer>Copyright footer chrome text</footer></body></html>"
+    )
+    clean = extract_clean_text_from_html(html)
+    assert "Admissions Open 2027" in clean
+    assert "June 2027" in clean
+    assert "alert(1)" not in clean
+    assert "Menu Home" not in clean
+    assert "Copyright footer" not in clean
+
+    assert _is_allowed_url("https://aiems.edu.in/admissions/") is True
+    assert _is_allowed_url("http://aiems.edu.in/") is False
+    assert _is_allowed_url("https://evil.example.com/steal") is False
+
+    # 2. Editing homepageData.ts Vision overrides static QA entry `vision` immediately
+    kb_dir = tmp_path / "kb"
+    kb_dir.mkdir()
+    (kb_dir / "about_aiems.txt").write_text(
+        "TITLE: About\nCATEGORY: Info\n\nOld vision text.", encoding="utf-8"
+    )
+    homepage_ts = tmp_path / "homepageData.ts"
+    homepage_ts.write_text(
+        "export const SITE_INFO = { email: 'principal@aiems.edu.in', phones: '+91 9036568150' };\n"
+        "export const VISION_TEXT = 'Original vision statement.';\n",
+        encoding="utf-8",
+    )
+
+    settings = Settings(
+        database_url=f"sqlite:///{(tmp_path / 'override.db').as_posix()}",
+        faiss_index_dir=str(tmp_path / "override_index"),
+        knowledge_base_dir=str(kb_dir),
+        homepage_data_file=str(homepage_ts),
+        llm_provider="retrieval_only",
+        admin_api_key="test-secret-key",
+        min_similarity_score=0.25,
+        official_site_sync_enabled=False,
+    )
+    app = create_app(settings=settings, embedding_provider=DeterministicTestEmbeddings())
+    with TestClient(app) as client:
+        pipe: RAGPipeline = app.state.rag_pipeline
+        assert "vision" not in pipe._overridden_live_topics
+        assert "contact_details" not in pipe._overridden_live_topics
+
+        # Edit ONLY Vision in homepageData.ts
+        homepage_ts.write_text(
+            "export const SITE_INFO = { email: 'principal@aiems.edu.in', phones: '+91 9036568150' };\n"
+            "export const VISION_TEXT = 'Brand new AIEMS 2027 vision statement.';\n",
+            encoding="utf-8",
+        )
+        st = homepage_ts.stat()
+        os.utime(homepage_ts, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000_000))
+
+        client.get("/api/health")
+        assert "vision" in pipe._overridden_live_topics
+        # Untouched section remains non-overridden
+        assert "contact_details" not in pipe._overridden_live_topics
+
+        # Verify POST /api/admin/sync-website triggers cleanly with mocked fetcher
+        def _fake_sync(target_kb_dir, urls=None):
+            (target_kb_dir / "official_site_live_sync.txt").write_text(
+                "TITLE: Official AIEMS Website Live Snapshot\n"
+                "CATEGORY: Official Website Sync\n"
+                "SOURCE_URL: https://aiems.edu.in/\n\n"
+                "Admissions open for 2027-28 batch at AIEMS.",
+                encoding="utf-8",
+            )
+            return OfficialSyncResult(
+                changed=True,
+                pages_checked=1,
+                pages_fetched=1,
+                synced_at="2026-12-26T00:00:00+00:00",
+                errors=[],
+            )
+
+        monkeypatch.setattr("app.rag.pipeline.sync_official_website_to_kb", _fake_sync)
+        sync_resp = client.post(
+            "/api/admin/sync-website",
+            headers={"X-Admin-API-Key": "test-secret-key"},
+        )
+        assert sync_resp.status_code == 200
+        body = sync_resp.json()
+        assert body["status"] == "updated_and_indexed"
+        assert body["changed"] is True
+        assert body["documents_indexed"] == 3

@@ -1,7 +1,6 @@
 import { Bot, ThumbsDown, ThumbsUp, User } from 'lucide-react';
 import type { ChatMessage } from '@/types';
 import { ChatSources } from '@/components/chatbot/ChatSources';
-import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 
 interface ChatMessageItemProps {
@@ -11,7 +10,7 @@ interface ChatMessageItemProps {
 
 /**
  * Renders lightweight safe formatting (bold **text**, bullets, line breaks)
- * without dangerouslySetInnerHTML so user/RAG content stays XSS-safe.
+ * without dangerouslySetInnerHTML so message content stays XSS-safe.
  */
 function renderInlineBold(text: string) {
   const parts = text.split(/(\*\*[^*]+\*\*)/g);
@@ -78,59 +77,36 @@ export function ChatMessageItem({ message, onFeedback }: ChatMessageItemProps) {
           <>
             <FormattedMessage content={message.content} />
 
-            {message.mode && message.content && (
-              <div className="mt-2 flex items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <Badge
-                    variant={
-                      message.mode === 'llm'
-                        ? 'default'
-                        : message.mode === 'retrieval_only'
-                          ? 'green'
-                          : 'orange'
-                    }
-                    className="px-2 py-0 text-[10px]"
-                  >
-                    {message.mode === 'llm'
-                      ? 'LLM + RAG'
-                      : message.mode === 'retrieval_only'
-                        ? 'RAG Retrieval'
-                        : 'Limited Info'}
-                  </Badge>
-                </div>
-
-                {message.interactionId != null && (
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => onFeedback(message.id, 'up')}
-                      aria-label="Helpful response"
-                      aria-pressed={message.feedback === 'up'}
-                      className={cn(
-                        'rounded p-1 transition-colors',
-                        message.feedback === 'up'
-                          ? 'bg-[#3db166]/15 text-[#0f6b32]'
-                          : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700',
-                      )}
-                    >
-                      <ThumbsUp className="h-3 w-3" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onFeedback(message.id, 'down')}
-                      aria-label="Not helpful"
-                      aria-pressed={message.feedback === 'down'}
-                      className={cn(
-                        'rounded p-1 transition-colors',
-                        message.feedback === 'down'
-                          ? 'bg-red-100 text-red-700'
-                          : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700',
-                      )}
-                    >
-                      <ThumbsDown className="h-3 w-3" />
-                    </button>
-                  </div>
-                )}
+            {message.interactionId != null && message.content && (
+              <div className="mt-2 flex items-center justify-end gap-1">
+                <button
+                  type="button"
+                  onClick={() => onFeedback(message.id, 'up')}
+                  aria-label="Helpful response"
+                  aria-pressed={message.feedback === 'up'}
+                  className={cn(
+                    'rounded p-1 transition-colors',
+                    message.feedback === 'up'
+                      ? 'bg-[#3db166]/15 text-[#0f6b32]'
+                      : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700',
+                  )}
+                >
+                  <ThumbsUp className="h-3 w-3" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onFeedback(message.id, 'down')}
+                  aria-label="Not helpful"
+                  aria-pressed={message.feedback === 'down'}
+                  className={cn(
+                    'rounded p-1 transition-colors',
+                    message.feedback === 'down'
+                      ? 'bg-red-100 text-red-700'
+                      : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700',
+                  )}
+                >
+                  <ThumbsDown className="h-3 w-3" />
+                </button>
               </div>
             )}
 

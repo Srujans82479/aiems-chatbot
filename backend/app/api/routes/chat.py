@@ -60,6 +60,7 @@ async def chat_endpoint(
         grounded=result.grounded,
         session_id=session_id,
         interaction_id=interaction.id,
+        related_questions=result.related_questions,
     )
 
 
@@ -92,18 +93,19 @@ async def chat_stream_endpoint(
             "sources": result.sources,
             "session_id": session_id,
             "interaction_id": interaction.id,
+            "related_questions": result.related_questions,
         }
         yield f"data: {json.dumps(meta_event, ensure_ascii=False)}\n\n"
 
-        # Stream answer progressively in readable chunks preserving whitespace
+        # Stream answer progressively in crisp readable chunks
         words = result.answer.split(" ")
-        chunk_size = 4
+        chunk_size = 6
         for idx in range(0, len(words), chunk_size):
             piece = " ".join(words[idx : idx + chunk_size])
             if idx + chunk_size < len(words):
                 piece += " "
             yield f"data: {json.dumps({'type': 'token', 'content': piece}, ensure_ascii=False)}\n\n"
-            await asyncio.sleep(0.015)
+            await asyncio.sleep(0.008)
 
         yield f"data: {json.dumps({'type': 'done'})}\n\n"
 

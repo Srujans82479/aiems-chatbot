@@ -15,6 +15,7 @@ from app.schemas.api import (
     DocumentDetailResponse,
     DocumentNoteRequest,
     DocumentResponse,
+    OfficialSiteSyncResponse,
     ReindexResponse,
 )
 
@@ -237,4 +238,30 @@ def reindex_knowledge_base(
         status="reindexed",
         documents_indexed=docs_count,
         chunks_indexed=chunks_count,
+    )
+
+
+@router.post("/sync-website", response_model=OfficialSiteSyncResponse)
+def sync_official_website(
+    request: Request,
+    db: Session = Depends(get_db),
+) -> OfficialSiteSyncResponse:
+    """Fetches updated public text from https://aiems.edu.in/ and re-indexes if changed."""
+    pipeline = request.app.state.rag_pipeline
+    result, docs_count, chunks_count = pipeline.sync_official_site(db)
+    if result.pages_fetched == 0:
+        status_label = "unreachable"
+    elif result.changed:
+        status_label = "updated_and_indexed"
+    else:
+        status_label = "up_to_date"
+    return OfficialSiteSyncResponse(
+        status=status_label,
+        changed=result.changed,
+        pages_checked=result.pages_checked,
+        pages_fetched=result.pages_fetched,
+        synced_at=result.synced_at,
+        documents_indexed=docs_count,
+        chunks_indexed=chunks_count,
+        errors=result.errors,
     )

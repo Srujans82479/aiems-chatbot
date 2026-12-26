@@ -14,11 +14,11 @@ import { ChatMessageItem } from '@/components/chatbot/ChatMessageItem';
 import { SuggestedQuestions } from '@/components/chatbot/SuggestedQuestions';
 import { Button } from '@/components/ui/button';
 import { fetchHealth, streamChatMessage, submitFeedback } from '@/services/chatApi';
-import type { ChatMessage, HealthResponse } from '@/types';
+import type { ChatMessage } from '@/types';
 import { cn } from '@/lib/utils';
 
-const STORAGE_KEY_MESSAGES = 'aiems_chat_messages_v1';
-const STORAGE_KEY_SESSION = 'aiems_chat_session_v1';
+const LEGACY_STORAGE_KEY_MESSAGES = 'aiems_chat_messages_v1';
+const LEGACY_STORAGE_KEY_SESSION = 'aiems_chat_session_v1';
 
 function createSessionId(): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
@@ -32,55 +32,34 @@ function getWelcomeMessage(): ChatMessage {
     id: 'welcome',
     role: 'assistant',
     content:
-      "Namaste! I'm **AURA** (AIEMS Unified Retrieval Assistant).\n\nAsk me about courses, departments, admissions, placements, hostel, transport, library, campus location, or contact details — even with short forms or typos.\n\nEvery answer is grounded in verified AIEMS documents with source citations.",
+      "Hi! I'm **AURA**, your assistant for AIEMS Bengaluru.\n\nAsk me about courses, admissions, fees, placements, hostel, library, transport, or contact details.",
     timestamp: new Date().toISOString(),
   };
-}
-
-function loadInitialMessages(): ChatMessage[] {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY_MESSAGES);
-    if (!raw) return [getWelcomeMessage()];
-    const parsed = JSON.parse(raw) as ChatMessage[];
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : [getWelcomeMessage()];
-  } catch {
-    return [getWelcomeMessage()];
-  }
-}
-
-function loadSessionId(): string {
-  try {
-    const existing = window.localStorage.getItem(STORAGE_KEY_SESSION);
-    if (existing) return existing;
-    const id = createSessionId();
-    window.localStorage.setItem(STORAGE_KEY_SESSION, id);
-    return id;
-  } catch {
-    return createSessionId();
-  }
 }
 
 export function ChatWidget() {
   const [isOpen, setIsOpen] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
   const [viewMode, setViewMode] = useState<'chat' | 'admin'>('chat');
-  const [messages, setMessages] = useState<ChatMessage[]>(loadInitialMessages);
-  const [sessionId, setSessionId] = useState<string>(loadSessionId);
+  // Chats live only in memory so refreshing the page always starts a fresh conversation
+  const [messages, setMessages] = useState<ChatMessage[]>(() => [getWelcomeMessage()]);
+  const [sessionId, setSessionId] = useState<string>(() => createSessionId());
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [health, setHealth] = useState<HealthResponse | null>(null);
   const [backendOffline, setBackendOffline] = useState(false);
 
   const endRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
+  // Clean up any previously persisted chats from older versions on page load
   useEffect(() => {
     try {
-      window.localStorage.setItem(STORAGE_KEY_MESSAGES, JSON.stringify(messages));
+      window.localStorage.removeItem(LEGACY_STORAGE_KEY_MESSAGES);
+      window.localStorage.removeItem(LEGACY_STORAGE_KEY_SESSION);
     } catch {
-      // Ignore storage quota errors
+      // Ignore storage access errors
     }
-  }, [messages]);
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -93,9 +72,8 @@ export function ChatWidget() {
 
     let cancelled = false;
     fetchHealth()
-      .then((info) => {
+      .then(() => {
         if (!cancelled) {
-          setHealth(info);
           setBackendOffline(false);
         }
       })
@@ -111,15 +89,8 @@ export function ChatWidget() {
   }, [isOpen]);
 
   const handleClear = () => {
-    const freshSession = createSessionId();
-    setSessionId(freshSession);
+    setSessionId(createSessionId());
     setMessages([getWelcomeMessage()]);
-    try {
-      window.localStorage.setItem(STORAGE_KEY_SESSION, freshSession);
-      window.localStorage.removeItem(STORAGE_KEY_MESSAGES);
-    } catch {
-      // Ignore
-    }
   };
 
   const handleSend = async (questionText: string) => {
@@ -141,7 +112,7 @@ export function ChatWidget() {
       timestamp: new Date().toISOString(),
     };
 
-    // Send recent conversation turns so AURA handles follow-ups ("intake?", "and mba?", "its phone?")
+    // Send recent conversation turns so follow-ups ("intake?", "and mba?", "its email?") stay in context
     const recentHistory = messages
       .filter((m) => m.id !== 'welcome' && !m.isError && m.content.trim().length > 0)
       .slice(-6)
@@ -165,6 +136,7 @@ export function ChatWidget() {
                   ? {
                       ...m,
                       sources: meta.sources,
+                      relatedQuestions: meta.related_questions ?? [],
                       mode: meta.mode,
                       grounded: meta.grounded,
                       interactionId: meta.interaction_id,
@@ -186,18 +158,15 @@ export function ChatWidget() {
         },
         recentHistory,
       );
-    } catch (err) {
-      const errorText =
-        err instanceof Error
-          ? err.message
-          : 'Unable to reach the AIEMS RAG backend right now.';
+    } catch {
       setBackendOffline(true);
       setMessages((prev) =>
         prev.map((m) =>
           m.id === assistantMsgId
             ? {
                 ...m,
-                content: `Sorry, AURA couldn't process that right now (${errorText}). Please make sure the FastAPI backend is running on port 8000, or visit https://aiems.edu.in/ directly.`,
+                content:
+                  "Sorry, I couldn't get a response right now. Please try again in a moment or visit https://aiems.edu.in/.",
                 isError: true,
               }
             : m,
@@ -221,15 +190,24 @@ export function ChatWidget() {
     );
 
     void submitFeedback(target.interactionId, rating).catch(() => {
-      // Revert optimistically only if needed — keep quiet for smooth UX
+      // Keep UI responsive without surfacing internal errors
     });
   };
 
   const showSuggestions = messages.length <= 1;
+  const lastMessage = messages[messages.length - 1];
+  const activeRelatedQuestions =
+    !isLoading &&
+    lastMessage?.role === 'assistant' &&
+    lastMessage.id !== 'welcome' &&
+    lastMessage.relatedQuestions &&
+    lastMessage.relatedQuestions.length > 0
+      ? lastMessage.relatedQuestions
+      : [];
 
   return (
     <div className="fixed right-4 bottom-4 z-50 sm:right-5 sm:bottom-5">
-      {/* Expandable AI Chatbot Panel */}
+      {/* Expandable Chatbot Panel */}
       {isOpen && (
         <section
           role="dialog"
@@ -242,7 +220,7 @@ export function ChatWidget() {
               : 'h-[min(74vh,575px)] w-[calc(100vw-2rem)] max-w-[395px]',
           )}
         >
-          {/* Futuristic branded header */}
+          {/* Branded header */}
           <header className="relative overflow-hidden bg-gradient-to-r from-[#142442] via-[#192f59] to-[#264175] px-4 py-3.5 text-white">
             <div
               className="pointer-events-none absolute -top-8 -right-8 h-24 w-24 rounded-full bg-[#f36b3b]/20 blur-xl"
@@ -254,25 +232,21 @@ export function ChatWidget() {
                   <Sparkles className="h-4.5 w-4.5 text-[#f36b3b]" aria-hidden="true" />
                 </div>
                 <div>
-                  <h2 className="text-[14px] leading-tight font-bold tracking-wide">
-                    AURA <span className="text-[11px] font-medium text-[#c1d3ff]">· AIEMS RAG</span>
+                  <h2 className="text-[15px] leading-tight font-bold tracking-wide">
+                    AURA
                   </h2>
                   <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#c1d3ff]">
                     <span
                       className={cn(
-                        'inline-block h-2 w-2 rounded-full',
+                        'inline-block h-2 w-2 shrink-0 rounded-full',
                         backendOffline ? 'bg-amber-400' : 'bg-[#51be78]',
                       )}
                       aria-hidden="true"
                     />
                     <span>
                       {backendOffline
-                        ? 'Backend offline'
-                        : health
-                          ? health.llm_provider === 'retrieval_only'
-                            ? `Verified RAG · ${health.indexed_chunks} chunks`
-                            : `LLM + RAG · ${health.indexed_chunks} chunks`
-                          : 'AIEMS Unified Retrieval Assistant'}
+                        ? 'Currently offline'
+                        : 'AIEMS Unified Retrieval Assistant'}
                     </span>
                   </p>
                 </div>
@@ -285,7 +259,7 @@ export function ChatWidget() {
                     setViewMode((prev) => (prev === 'admin' ? 'chat' : 'admin'))
                   }
                   aria-label={viewMode === 'admin' ? 'Return to chat' : 'Admin login'}
-                  title={viewMode === 'admin' ? 'Return to chat' : 'Admin login (manage knowledge base)'}
+                  title={viewMode === 'admin' ? 'Return to chat' : 'Admin login'}
                   className={cn(
                     'inline-flex h-7 w-7 items-center justify-center rounded-md transition-colors',
                     viewMode === 'admin'
@@ -335,8 +309,7 @@ export function ChatWidget() {
               onBackToChat={() => setViewMode('chat')}
               onKnowledgeUpdated={() => {
                 void fetchHealth()
-                  .then((info) => {
-                    setHealth(info);
+                  .then(() => {
                     setBackendOffline(false);
                   })
                   .catch(() => {});
@@ -344,82 +317,103 @@ export function ChatWidget() {
             />
           ) : (
             <>
-          {/* Messages area */}
-          <div
-            className="flex-1 space-y-4 overflow-y-auto px-3.5 py-4"
-            aria-live="polite"
-            aria-atomic="false"
-          >
-            {messages.map((message) => {
-              if (message.role === 'assistant' && !message.content && isLoading) {
-                return (
-                  <div key={message.id} className="flex items-center gap-2.5">
-                    <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#192f59] text-white">
-                      <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                    </div>
-                    <div
-                      className="flex items-center gap-1 rounded-2xl rounded-tl-sm border border-slate-200 bg-white px-4 py-3 shadow-xs"
-                      aria-label="Assistant is typing"
-                    >
-                      <span className="aiems-typing-dot h-2 w-2 rounded-full bg-[#192f59]" />
-                      <span className="aiems-typing-dot h-2 w-2 rounded-full bg-[#192f59]" />
-                      <span className="aiems-typing-dot h-2 w-2 rounded-full bg-[#192f59]" />
+              {/* Messages area */}
+              <div
+                className="flex-1 space-y-4 overflow-y-auto px-3.5 py-4"
+                aria-live="polite"
+                aria-atomic="false"
+              >
+                {messages.map((message) => {
+                  if (message.role === 'assistant' && !message.content && isLoading) {
+                    return (
+                      <div key={message.id} className="flex items-center gap-2.5">
+                        <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#192f59] text-white">
+                          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                        </div>
+                        <div
+                          className="flex items-center gap-1 rounded-2xl rounded-tl-sm border border-slate-200 bg-white px-4 py-3 shadow-xs"
+                          aria-label="Assistant is typing"
+                        >
+                          <span className="aiems-typing-dot h-2 w-2 rounded-full bg-[#192f59]" />
+                          <span className="aiems-typing-dot h-2 w-2 rounded-full bg-[#192f59]" />
+                          <span className="aiems-typing-dot h-2 w-2 rounded-full bg-[#192f59]" />
+                        </div>
+                      </div>
+                    );
+                  }
+                  return (
+                    <ChatMessageItem
+                      key={message.id}
+                      message={message}
+                      onFeedback={handleFeedback}
+                    />
+                  );
+                })}
+
+                {showSuggestions && (
+                  <div className="pt-1">
+                    <SuggestedQuestions
+                      onSelect={(q) => void handleSend(q)}
+                      disabled={isLoading}
+                    />
+                  </div>
+                )}
+
+                {activeRelatedQuestions.length > 0 && (
+                  <div className="space-y-1.5 pt-1 pl-9" aria-label="Related questions">
+                    <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-500">
+                      Related questions
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {activeRelatedQuestions.map((question) => (
+                        <button
+                          key={question}
+                          type="button"
+                          disabled={isLoading}
+                          onClick={() => void handleSend(question)}
+                          className="rounded-full border border-[#192f59]/15 bg-white px-2.5 py-1 text-left text-[11px] font-medium text-[#192f59] shadow-2xs transition-colors hover:border-[#f36b3b] hover:bg-[#f36b3b]/8 hover:text-[#142442] disabled:opacity-50"
+                        >
+                          {question}
+                        </button>
+                      ))}
                     </div>
                   </div>
-                );
-              }
-              return (
-                <ChatMessageItem
-                  key={message.id}
-                  message={message}
-                  onFeedback={handleFeedback}
-                />
-              );
-            })}
-
-            {showSuggestions && (
-              <div className="pt-1">
-                <SuggestedQuestions
-                  onSelect={(q) => void handleSend(q)}
-                  disabled={isLoading}
-                />
+                )}
+                <div ref={endRef} />
               </div>
-            )}
-            <div ref={endRef} />
-          </div>
 
-          {/* Input composer */}
-          <form
-            onSubmit={handleSubmit}
-            className="border-t border-slate-200 bg-white px-3 py-2.5"
-          >
-            <div className="flex items-center gap-2">
-              <input
-                ref={inputRef}
-                type="text"
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                placeholder="Ask AURA (typos & short forms ok)..."
-                aria-label="Ask AURA a question about AIEMS"
-                disabled={isLoading}
-                maxLength={500}
-                className="h-10 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-[13px] text-slate-900 placeholder:text-slate-400 focus:border-[#192f59] focus:bg-white focus:outline-none disabled:opacity-60"
-              />
-              <Button
-                type="submit"
-                size="icon"
-                variant="orange"
-                disabled={isLoading || !input.trim()}
-                aria-label="Send message"
-                className="h-10 w-10 shrink-0 rounded-xl"
+              {/* Input composer */}
+              <form
+                onSubmit={handleSubmit}
+                className="border-t border-slate-200 bg-white px-3 py-2.5"
               >
-                <Send className="h-4 w-4" />
-              </Button>
-            </div>
-            <p className="mt-1.5 text-center text-[10px] text-slate-400">
-              AURA · Grounded in verified AIEMS sources · Verify official dates on aiems.edu.in
-            </p>
-          </form>
+                <div className="flex items-center gap-2">
+                  <input
+                    ref={inputRef}
+                    type="text"
+                    value={input}
+                    onChange={(e) => setInput(e.target.value)}
+                    placeholder="Ask a question about AIEMS..."
+                    aria-label="Ask AURA a question about AIEMS"
+                    disabled={isLoading}
+                    maxLength={500}
+                    className="h-10 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-[13px] text-slate-900 placeholder:text-slate-400 focus:border-[#192f59] focus:bg-white focus:outline-none disabled:opacity-60"
+                  />
+                  <Button
+                    type="submit"
+                    size="icon"
+                    variant="orange"
+                    disabled={isLoading || !input.trim()}
+                    aria-label="Send message"
+                    className="h-10 w-10 shrink-0 rounded-xl"
+                  >
+                    <Send className="h-4 w-4" />
+                  </Button>
+                </div>
+                <p className="mt-1.5 text-center text-[10px] text-slate-400">
+                  Please confirm official dates and fees on aiems.edu.in.
+                </p>
+              </form>
             </>
           )}
         </section>
@@ -431,7 +425,7 @@ export function ChatWidget() {
           type="button"
           onClick={() => setIsOpen((prev) => !prev)}
           aria-expanded={isOpen}
-          aria-label={isOpen ? 'Close AURA Assistant' : 'Ask AURA — AIEMS AI Assistant'}
+          aria-label={isOpen ? 'Close AURA' : 'Ask AURA'}
           className="group inline-flex h-13 items-center gap-2.5 rounded-full bg-gradient-to-r from-[#192f59] to-[#28457c] px-4 text-white shadow-xl ring-2 ring-white/80 transition-all hover:scale-105 hover:from-[#142442] hover:to-[#192f59] sm:px-5"
         >
           <span className="relative flex h-7 w-7 items-center justify-center rounded-full bg-[#f36b3b]">

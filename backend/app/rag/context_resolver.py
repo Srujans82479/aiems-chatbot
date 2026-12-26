@@ -25,16 +25,16 @@ _FOLLOWUP_START_RE = re.compile(
 
 # Domain / entity groups used to detect topic swaps vs slot replacements
 _DEGREE_OR_BRANCH: list[tuple[str, str]] = [
-    (r"\bm\.?\s?tech\b|\bvlsi\b", "m.tech"),
-    (r"\bdiploma\b|\bpolytechnic\b", "diploma"),
+    (r"\bm\.?\s?tech\b|\bvlsi\b|\bmt\b", "m.tech"),
+    (r"\bdiploma\b|\bpolytechnic\b|\bpoly\b|\bdip\b|\bdplma\b", "diploma"),
     (r"\bmba\b|\bpgcet\b|\bkmat\b", "mba"),
-    (r"\baiml\b|\bai\s*&\s*ml\b|\bmachine learning\b", "aiml"),
-    (r"\bcse\b|\bcomputer science\b", "cse"),
+    (r"\baiml\b|\bai\s*&\s*ml\b|\bai\s+ml\b|\bmachine learning\b|\bam\b", "aiml"),
+    (r"\bcse\b|\bcs\b|\bcomputer science\b", "cse"),
     (r"\bise\b|\binformation science\b", "ise"),
-    (r"\bece\b|\belectronics\b", "ece"),
-    (r"\bmech\b|\bmechanical\b", "mechanical"),
-    (r"\bcivil\b", "civil"),
-    (r"\bb\.?\s?e\.?\b|\bbtech\b|\bb\.?\s?tech\b|\bundergrad", "B.E."),
+    (r"\bece\b|\be\s*&\s*c\b|\bec\b|\belectronics\b", "ece"),
+    (r"\bmech\b|\bme\b|\bmechanical\b", "mechanical"),
+    (r"\bcivil\b|\bce\b|\bciv\b", "civil"),
+    (r"\bb\.?\s?e\.?\b|\bbtech\b|\bb\.?\s?tech\b|\bundergrad|\bug\b|\bengineering\b|\bengg\b", "B.E."),
 ]
 
 _HOSTEL_GENDER: list[tuple[str, str]] = [
@@ -65,7 +65,10 @@ _METRICS: list[tuple[str, str]] = [
     (r"\bemail\b|\bmail\b", "email"),
     (r"\bphone\b|\bnumber\b|\bcontact\b|\bcall\b", "phone contact"),
     (r"\baddress\b|\blocation\b|\bwhere\b", "location"),
-    (r"\beligibility\b|\bquota\b|\broutes?\b", "routes"),
+    (r"\bcut\s*-?\s*offs?\b|\branks?\b|\bclosing rank\b", "cutoff"),
+    (r"\beligibility\b|\beligib\w*|\bcriteria\b|\bqualif\w*|\bmarks?\b|\bpercentage\b", "eligibility"),
+    (r"\bquota\b|\badmission routes?\b", "quota"),
+    (r"\bbus routes?\b|\broutes?\b", "bus routes"),
 ]
 
 
@@ -186,7 +189,15 @@ def resolve_followup_query(
         parts.append(cur_metric)
         return " ".join(parts), True
 
-    # Case 4: Pronoun-based reference carrying forward full previous anchor
+    # Case 4: Asking about eligibility/cutoff/admission right after a branch ("fee for cse" -> "how about the eligibility")
+    if cur_metric in {"eligibility", "cutoff", "quota"} and cur_degree is None:
+        if prev["degree"]:
+            return f"{prev['degree']} {cur_metric}", True
+        if prev["domain"] == "admissions":
+            return f"B.E. {cur_metric}", True
+        return cleaned, False
+
+    # Case 5: Pronoun-based reference carrying forward full previous anchor
     if _PRONOUN_RE.search(low):
         anchor_parts = [p for p in (prev["gender"], prev["domain"], prev["degree"]) if p]
         if anchor_parts:

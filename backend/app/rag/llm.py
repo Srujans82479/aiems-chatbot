@@ -10,13 +10,14 @@ from app.rag.vectorstore import SearchHit
 logger = logging.getLogger(__name__)
 
 SYSTEM_PROMPT = (
-    "You are AURA (AIEMS Unified Retrieval Assistant), the official AI assistant for "
+    "You are AURA (AIEMS Unified Retrieval Assistant), the friendly AI assistant for "
     "Amruta Institute of Engineering and Management Sciences (AIEMS), Bengaluru. Answer ONLY "
-    "the user's specific question using the provided verified context excerpts — do NOT add "
-    "unrelated extra information. Be concise, direct, and accurate. Never invent fees, "
-    "placement statistics, dates, phone numbers, or faculty names. If the context does not "
-    "contain the answer, say so clearly and direct the student to https://aiems.edu.in/ or "
-    "principal@aiems.edu.in."
+    "the user's specific question using the provided context excerpts. Write in simple, direct, "
+    "natural sentences as if talking to a student — never start lines with numbers like '9.' or "
+    "'10.', never repeat the same fact twice, and never add unrelated extra information. Never "
+    "invent fees, placement statistics, dates, phone numbers, or faculty names. If the context "
+    "does not contain the answer, say so clearly and direct the student to https://aiems.edu.in/ "
+    "or principal@aiems.edu.in."
 )
 
 _QUESTION_NOISE = {
@@ -33,18 +34,110 @@ _QUESTION_NOISE = {
 
 _BROAD_TRIGGERS = {"overview", "summary", "everything", "highlights", "why", "choose", "about"}
 
+# Strip robotic parenthetical editorial notes copied from raw website pages
+_EDITORIAL_PARENS_RE = re.compile(
+    r"\s*\([^)]*(?:home page|placements page|confirm current|as stated on the website|"
+    r"per the why choose|treat with care|about page|college profile|written \"?117\"?|"
+    r"key points|not yet summarised)[^)]*\)",
+    re.IGNORECASE,
+)
+
+
+def _strip_prefix(line: str) -> str:
+    """Removes leading bullet marks and numbered list prefixes like '9. ', '10. ', '- ', '• '."""
+    return re.sub(r"^(?:[-•*]\s+|\d+[.)]\s+)+", "", line.strip()).strip()
+
+
+def _dedup_key(line: str) -> str:
+    """Aggressive normalized key so near-duplicates differing only by numbers/punctuation collapse."""
+    cleaned = _strip_prefix(line).lower()
+    cleaned = _EDITORIAL_PARENS_RE.sub("", cleaned)
+    cleaned = re.sub(r"[^a-z0-9\s]", " ", cleaned)
+    return re.sub(r"\s+", " ", cleaned).strip()
+
+
+def _humanize_line(raw: str) -> str:
+    """Turns raw note/bullet lines into simple, direct, human-sounding sentences."""
+    text = _strip_prefix(raw)
+    text = _EDITORIAL_PARENS_RE.sub("", text).strip()
+    text = re.sub(r"\s{2,}", " ", text)
+    text = text.replace(" ;", ";").replace(" ,", ",").replace(" .", ".")
+
+    # Clean common raw "Label: Value" formats into natural spoken English
+    low = text.lower()
+    if low == "more than 82% placements" or low == "more than 82% placements.":
+        return "More than 82% of students get placed."
+    if text.startswith("B.E. college fee structure:"):
+        fee = text.split(":", 1)[1].strip().rstrip(".")
+        return f"The B.E. fee is {fee}."
+    if text.startswith("MBA college fee structure:"):
+        fee = text.split(":", 1)[1].strip().rstrip(".")
+        return f"The MBA fee is {fee}."
+    if text.startswith("Accreditation:"):
+        val = text.split(":", 1)[1].strip().rstrip(".")
+        return f"AIEMS is accredited with {val}."
+    if text.startswith("Location:"):
+        val = text.split(":", 1)[1].strip().rstrip(".")
+        return f"AIEMS is located at {val}."
+    if text.startswith("Timings:"):
+        val = text.split(":", 1)[1].strip().rstrip(".")
+        return f"It is open {val}."
+    if text.startswith("Librarian:"):
+        val = text.split(":", 1)[1].strip().rstrip(".")
+        return f"The librarian is {val}."
+    if text.startswith("Email:"):
+        val = text.split(":", 1)[1].strip().rstrip(".")
+        return f"Email: {val}."
+    if text.startswith("KCET code (B.E.):"):
+        val = text.split(":", 1)[1].strip().rstrip(".")
+        return f"The KCET code for B.E. is {val}."
+    if text.startswith("COMEDK code (B.E.):"):
+        val = text.split(":", 1)[1].strip().rstrip(".")
+        return f"The COMEDK code for B.E. is {val}."
+    if text.startswith("Director, Training & Placements:"):
+        val = text.split(":", 1)[1].strip().rstrip(".")
+        return f"The Training & Placements Director is {val}."
+    if re.match(r"^Training & Placements \(([^)]+)\):\s*(\S+)", text):
+        m = re.match(r"^Training & Placements \(([^)]+)\):\s*(\S+)", text)
+        assert m is not None
+        return f"You can contact Training & Placements ({m.group(1)}) at {m.group(2).rstrip('.')}."
+    if text.startswith("Transportation facility from places around AIEMS"):
+        return "College buses connect areas around AIEMS and Bengaluru, with free transport from Bidadi to the campus."
+    if text.startswith("Strong industry-institute collaboration;"):
+        return "AIEMS has strong industry collaborations with MoUs signed with 27+ companies."
+    if re.match(r"^([A-Za-z &()/-]+):\s*Approved intake\s+(\d+)", text):
+        m = re.match(r"^([A-Za-z &()/-]+):\s*Approved intake\s+(\d+)", text)
+        assert m is not None
+        return f"{m.group(1).strip()} has an approved intake of {m.group(2)} seats."
+    if text.startswith("MBA (2 years, VTU):"):
+        val = text.split(":", 1)[1].strip().rstrip(".")
+        return f"The 2-year VTU MBA programme has {val[0].lower() + val[1:]}."
+    if text.startswith("B.E. and MBA:"):
+        val = text.split(":", 1)[1].strip().rstrip(".")
+        return f"For B.E. and MBA, {val}."
+    if text.startswith("Diploma / Polytechnic:"):
+        val = text.split(":", 1)[1].strip().rstrip(".")
+        return f"For Diploma / Polytechnic, {val}."
+    if text.startswith("MoUs with industries for internships"):
+        return "AIEMS has MoUs with 27+ industries for internships and placements."
+
+    # Generic cleanup for any remaining line
+    if text and text[0].islower():
+        text = text[0].upper() + text[1:]
+    if text and text[-1] not in ".?!:":
+        text += "."
+    return text
+
 
 def _tokenize_focus(text: str) -> list[str]:
     normalized = normalize_query(text)
     raw = re.findall(r"[a-z0-9.]+", normalized.lower())
-    # Deduplicate while preserving order
     seen: set[str] = set()
     out: list[str] = []
     for tok in raw:
         clean = tok.strip(".")
         if not clean or clean in _QUESTION_NOISE or clean in seen:
             continue
-        # Keep short domain tokens like "be", "ce", "me", "ec", "cs" when meaningful
         if len(clean) >= 2:
             seen.add(clean)
             out.append(clean)
@@ -58,7 +151,9 @@ def _term_in_text(term: str, text_lower: str, tokens_set: set[str]) -> bool:
         return "fee" in tokens_set or "fees" in tokens_set or "rs" in tokens_set
     if term in tokens_set:
         return True
-    if len(term) >= 4 and any(t.startswith(term[:4]) or term.startswith(t[:4]) for t in tokens_set if len(t) >= 4):
+    if len(term) >= 4 and any(
+        t.startswith(term[:4]) or term.startswith(t[:4]) for t in tokens_set if len(t) >= 4
+    ):
         return True
     return len(term) >= 3 and term in text_lower
 
@@ -69,7 +164,6 @@ def _extract_section_block(lines: list[str], start_idx: int, max_lines: int = 10
     for ln in lines[start_idx + 1 :]:
         if not ln.strip():
             break
-        # Stop before a new top-level section header
         if ln.endswith(":") and not ln.startswith("- ") and not re.match(r"^\d+\.", ln):
             break
         block.append(ln)
@@ -82,17 +176,39 @@ def _is_broad_query(question: str, focus_terms: list[str]) -> bool:
     q_low = question.lower()
     if any(trigger in q_low for trigger in _BROAD_TRIGGERS):
         return True
-    # Asking for lists like "what courses", "which bus routes", "hostel rules", "recruiters"
-    plural_list_terms = {"courses", "programs", "programmes", "departments", "branches", "rules", "routes", "recruiters", "scholarships", "mission", "facilities", "practices", "address", "located", "location", "contact"}
+    plural_list_terms = {
+        "courses", "programs", "programmes", "departments", "branches", "rules",
+        "routes", "recruiters", "scholarships", "mission", "facilities", "practices",
+        "address", "located", "location", "contact",
+    }
     return any(t in plural_list_terms for t in focus_terms)
 
 
+def _format_section_conversational(raw_lines: list[str]) -> str:
+    """Formats a heading + bullet section cleanly without numbers or editorial clutter."""
+    if not raw_lines:
+        return ""
+    heading = _EDITORIAL_PARENS_RE.sub("", _strip_prefix(raw_lines[0])).strip()
+    heading = re.sub(r"\s*\(\d+\s+highlights[^)]*\)", "", heading, flags=re.IGNORECASE).strip()
+    body_lines: list[str] = []
+    seen_keys: set[str] = set()
+    for ln in raw_lines[1:]:
+        human = _humanize_line(ln)
+        key = _dedup_key(human)
+        if not human or key in seen_keys:
+            continue
+        seen_keys.add(key)
+        body_lines.append(f"- {human}")
+    if not body_lines:
+        return _humanize_line(heading)
+    return f"{heading}\n" + "\n".join(body_lines)
+
+
 def build_retrieval_only_answer(question: str, hits: list[SearchHit]) -> str:
-    """Returns ONLY the exact verified lines answering the user's specific question."""
+    """Returns concise, friendly, human-sounding lines answering the user's specific question."""
     if not hits:
         return (
-            "I don't have verified information in AURA's AIEMS knowledge base to answer that "
-            "question accurately.\n\n"
+            "I don't have information on that right now.\n\n"
             "Please check https://aiems.edu.in/ or contact **+91 9036568150 / +91 9141201831** "
             "or **principal@aiems.edu.in**."
         )
@@ -100,31 +216,38 @@ def build_retrieval_only_answer(question: str, hits: list[SearchHit]) -> str:
     focus_terms = _tokenize_focus(question)
     q_lower = question.lower()
 
-    # Recognize B.E. branch names as undergraduate B.E. intent (never mix in MBA fees!)
+    # Recognize B.E. branch names AND "engineering"/"engg" as undergraduate B.E. intent
     _be_branch_aliases = (
         r"\b(cse|ise|ece|aiml|ai\s*&\s*ml|mech|mechanical|civil|"
-        r"computer science|information science|electronics)\b"
+        r"computer science|information science|electronics|engineering|engg)\b"
     )
     wants_mtech = "mtech" in q_lower or "m.tech" in q_lower or "vlsi" in q_lower
     wants_diploma = "diploma" in q_lower or "polytechnic" in q_lower or "poly " in q_lower
-    wants_mba = any(w in q_lower for w in ("mba", "pgcet", "kmat", "marketing", "finance", "business analytics"))
-    wants_be = (
-        bool(re.search(r"\bb\.?\s?e\.?\b|\bbtech\b|\bb\.?\s?tech\b|\bundergrad|\bkcet\b|\bcomedk\b", q_lower))
-        or (bool(re.search(_be_branch_aliases, q_lower)) and not wants_mtech and not wants_diploma and not wants_mba)
+    wants_mba = any(
+        w in q_lower for w in ("mba", "pgcet", "kmat", "marketing", "finance", "business analytics")
+    )
+    wants_be = bool(
+        re.search(r"\bb\.?\s?e\.?\b|\bbtech\b|\bb\.?\s?tech\b|\bundergrad|\bkcet\b|\bcomedk\b", q_lower)
+    ) or (
+        bool(re.search(_be_branch_aliases, q_lower))
+        and not wants_mtech
+        and not wants_diploma
+        and not wants_mba
     )
     wants_girls = "girl" in q_lower or "women" in q_lower or "female" in q_lower
     wants_boys = "boy" in q_lower or "men" in q_lower or "male" in q_lower
 
-    # Check if the question asks for a specific single value (fee, code, intake, timing, person, grade)
     is_specific_fact = any(
         k in q_lower
-        for k in ("fee", "code", "intake", "timing", "time", "who is", "principal", "librarian", "naac", "grade", "area", "acre", "established", "when", "email", "phone", "number", "director", "hod", "where", "located", "address")
+        for k in (
+            "fee", "code", "intake", "timing", "time", "who is", "principal",
+            "librarian", "naac", "grade", "area", "acre", "established", "when",
+            "email", "phone", "number", "director", "hod", "where", "located", "address",
+        )
     )
     if any(k in q_lower for k in ("where", "located", "address")) and "fee" not in q_lower:
         is_specific_fact = False
 
-    # First check if a section heading inside the top hits directly matches the question
-    # (e.g. "Girls' Hostel Rules:", "Official Address:", "Bus Fleet & Routes:")
     best_section_block: list[str] | None = None
     best_section_score = 0.0
     if not is_specific_fact or any(k in q_lower for k in ("where", "located", "address", "routes", "rules")):
@@ -138,7 +261,6 @@ def build_retrieval_only_answer(question: str, hits: list[SearchHit]) -> str:
                 matches = sum(1 for t in focus_terms if _term_in_text(t, low, toks))
                 if matches == 0:
                     continue
-                # Avoid cross-matching girls vs boys section headers
                 if wants_girls and "boy" in low and "girl" not in low:
                     continue
                 if wants_boys and "girl" in low and "boy" not in low:
@@ -148,14 +270,12 @@ def build_retrieval_only_answer(question: str, hits: list[SearchHit]) -> str:
                     best_section_score = score
                     best_section_block = _extract_section_block(lines, idx, max_lines=10)
 
-    # Keep the heading + body block together for matching sections in hits
     if best_section_block and not is_specific_fact and (
         _is_broad_query(question, focus_terms)
         or any(k in q_lower for k in ("routes", "rules"))
     ):
         heading = best_section_block[0]
         collected = list(best_section_block)
-        # If the section continues across adjacent chunks in the same file, append continuation bullets
         if any(k in q_lower for k in ("rules", "routes")):
             for hit in hits:
                 lines = [ln.strip() for ln in hit.chunk.text.splitlines() if ln.strip()]
@@ -165,27 +285,30 @@ def build_retrieval_only_answer(question: str, hits: list[SearchHit]) -> str:
                             extra.endswith(":") and not extra.startswith("- ")
                         ):
                             collected.append(extra)
-        return "\n".join(collected[:10])
+        return _format_section_conversational(collected[:10])
 
-    # Otherwise, score EVERY individual line across top retrieved chunks and return ONLY matching lines
+    # Score individual lines across top hits and deduplicate aggressively
     scored_lines: list[tuple[float, int, str, str, str]] = []
-    seen_lines: set[str] = set()
+    seen_dedup_keys: set[str] = set()
 
     for hit_rank, hit in enumerate(hits[:5]):
         lines = [ln.strip() for ln in hit.chunk.text.splitlines() if ln.strip()]
         for idx, ln in enumerate(lines):
-            key = ln.lower()
-            if key in seen_lines:
+            stripped = _strip_prefix(ln)
+            key = stripped.lower()
+            dedup = _dedup_key(ln)
+            if not dedup or dedup in seen_dedup_keys:
                 continue
             toks = set(re.findall(r"[a-z0-9]+", key))
 
-            # Never emit pure boilerplate or empty headings as standalone answer lines
             if key.startswith("note: verify live figures"):
                 continue
-            if ln.endswith(":"):
+            if stripped.endswith(":"):
                 continue
+            if "placement" in q_lower and not any(w in q_lower for w in ("bus", "transport", "shuttle")):
+                if "bus" in key or "transport" in key or "shuttle" in key:
+                    continue
 
-            # For specific single-metric questions, keep ONLY lines that actually mention that metric
             if "fee" in q_lower and not any(w in key for w in ("fee", "fees", "rs ", "₹", "tuition")):
                 continue
             if "intake" in q_lower and "intake" not in key:
@@ -195,7 +318,6 @@ def build_retrieval_only_answer(question: str, hits: list[SearchHit]) -> str:
             if "timing" in q_lower and not any(w in key for w in ("am", "pm", "timing")):
                 continue
 
-            # Negative filters for crisp specificity (never cross-leak degrees or hostels!)
             if wants_girls and "boys' hostel" in key and "girls'" not in key:
                 continue
             if wants_boys and "girls' hostel" in key and "boys'" not in key:
@@ -210,14 +332,12 @@ def build_retrieval_only_answer(question: str, hits: list[SearchHit]) -> str:
                 if wants_mtech and ("mba" in key or re.search(r"\bb\.?\s?e\.?\b", key)) and "m.tech" not in key:
                     continue
 
-            # Score exact term coverage
             term_hits = sum(1 for t in focus_terms if _term_in_text(t, key, toks))
             if focus_terms and term_hits == 0:
                 continue
 
             score = term_hits * 2.5 + hit.score * 1.2 - hit_rank * 0.12
 
-            # Strong degree/entity precision bonuses (so "B.E. fee" returns Rs 1,21,610!)
             if wants_be and re.search(r"\bb\.?\s?e\.?\b", key):
                 score += 2.2
             if wants_mba and "mba" in key:
@@ -234,22 +354,21 @@ def build_retrieval_only_answer(question: str, hits: list[SearchHit]) -> str:
                 score += 2.5
             if "timing" in q_lower and ("am" in key or "pm" in key):
                 score += 2.5
-            if "who is" in q_lower and ":" in ln:
+            if "who is" in q_lower and ":" in stripped:
                 score += 1.5
             if key.startswith("mba ") and wants_be and not wants_mba:
                 score -= 3.0
             if key.startswith("b.e. ") and wants_mba and not wants_be:
                 score -= 3.0
 
-            # Prefer actual fact lines containing numbers, colons, or bullet data over generic mentions
-            if ":" in ln:
+            if ":" in stripped:
                 score += 0.4
             if "rs " in key and ("fee" in q_lower or "salary" in q_lower or "package" in q_lower):
                 score += 1.8
             if "rs " not in key and "fee" in q_lower and "policy" in key:
                 score -= 1.5
 
-            seen_lines.add(key)
+            seen_dedup_keys.add(dedup)
             scored_lines.append((score, idx, ln, hit.chunk.title, hit.chunk.source_file))
 
     scored_lines.sort(key=lambda item: item[0], reverse=True)
@@ -257,49 +376,58 @@ def build_retrieval_only_answer(question: str, hits: list[SearchHit]) -> str:
     if scored_lines:
         top_score = scored_lines[0][0]
         top_source_file = scored_lines[0][4]
-        max_lines = 2 if is_specific_fact else 6
+        max_lines = 2 if is_specific_fact else 5
         if "principal" in q_lower or "fee" in q_lower or "code" in q_lower or "timing" in q_lower:
-            max_lines = 2
-        if any(k in q_lower for k in ("naac grade", "comedk code", "kcet code", "pgcet code", "b.e. fee", "mba fee", "cse intake", "aiml intake", "library timing")):
             max_lines = 2
 
         selected: list[str] = []
+        selected_keys: set[str] = set()
         for sc, _, ln, _, src_file in scored_lines:
-            # Stay within the primary matching document for specific single-topic questions
-            # (prevents library timings from pulling Bidadi shuttle timings!)
             if is_specific_fact and len(selected) > 0 and src_file != top_source_file:
                 continue
             if len(selected) == 0 or (len(selected) < max_lines and sc >= top_score - 1.35):
-                clean_ln = ln.lstrip("-• ").strip()
-                selected.append(f"- {clean_ln}" if len(selected) > 0 or max_lines > 2 else clean_ln)
+                human = _humanize_line(ln)
+                hkey = _dedup_key(human)
+                if not human or hkey in selected_keys:
+                    continue
+                # Avoid stating the 27+ MoUs fact twice using slightly different wording
+                if "mou" in hkey and "27" in hkey and any("mou" in k and "27" in k for k in selected_keys):
+                    continue
+                selected_keys.add(hkey)
+                selected.append(human)
 
         if len(selected) == 1:
-            answer = selected[0].lstrip("- ").strip()
+            answer = selected[0]
+            _specific_branch = (
+                r"\b(cse|ise|ece|aiml|ai\s*&\s*ml|mech|mechanical|civil|"
+                r"computer science|information science|electronics)\b"
+            )
             if (
                 "fee" in q_lower
                 and wants_be
-                and "rs 1,21,610" in answer.lower()
-                and re.search(_be_branch_aliases, q_lower)
+                and "1,21,610" in answer
+                and re.search(_specific_branch, q_lower)
             ):
                 return (
                     f"{answer}\n"
-                    "Note: Separate branch-wise fee breakup is not listed in the knowledge base — "
-                    "confirm exact fee with admissions at +91 9036568150 / +91 9141201831."
+                    "Separate branch-wise fee details aren't listed here, so please confirm with admissions at +91 9036568150 or +91 9141201831."
                 )
             return answer
-        return "\n".join(selected)
 
-    # Also avoid falling back to a wrong degree's fee (e.g. Diploma/M.Tech fee not in KB)
+        # Join 2 short sentences smoothly like a person; use clean unnumbered bullets for 3+
+        if len(selected) == 2:
+            return "\n".join(selected)
+        return "\n".join(f"- {s}" for s in selected)
+
     if "fee" in q_lower and (wants_diploma or wants_mtech):
         degree = "Diploma / Polytechnic" if wants_diploma else "M.Tech"
         return (
-            f"The exact {degree} fee structure is not listed in AURA's verified knowledge base.\n"
+            f"The exact {degree} fee isn't available here.\n"
             "Please confirm directly with the AIEMS admissions office (+91 9036568150 / +91 9141201831"
             + (" or +91 9141201834 for Polytechnic)." if wants_diploma else ").")
         )
 
-    # Fallback: return the single cleanest top chunk (NEVER append extra unrelated chunks!)
-    return hits[0].chunk.text.strip()
+    return _humanize_line(hits[0].chunk.text.strip())
 
 
 def _format_context(hits: list[SearchHit]) -> str:
@@ -317,7 +445,7 @@ async def generate_llm_answer(
     settings: Settings,
     history: list[dict[str, str]] | None = None,
 ) -> tuple[str, str]:
-    """Generates a concise, strictly grounded answer using configured LLM or retrieval_only."""
+    """Generates a concise, friendly, strictly grounded answer."""
     provider = settings.llm_provider.strip().lower()
     if provider == "retrieval_only" or not settings.llm_api_key.strip():
         return build_retrieval_only_answer(question, hits), "retrieval_only"
@@ -331,10 +459,10 @@ async def generate_llm_answer(
     context = _format_context(hits)
     user_prompt = (
         f"{history_block}"
-        f"Verified AIEMS Context:\n{context}\n\n"
-        f"Student Question: {question}\n\n"
-        "Answer ONLY this specific question concisely using ONLY the verified context above. "
-        "Do NOT include unrelated extra details."
+        f"Context:\n{context}\n\n"
+        f"Question: {question}\n\n"
+        "Answer in simple, direct, natural language like talking to a student. "
+        "Do not start sentences with numbers and do not include unrelated details."
     )
 
     try:

@@ -58,6 +58,7 @@ export interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
   sources?: ChatSource[];
+  relatedQuestions?: string[];
   mode?: 'retrieval_only' | 'llm' | 'fallback';
   grounded?: boolean;
   timestamp: string;
@@ -69,6 +70,7 @@ export interface ChatMessage {
 export interface ChatApiResponse {
   answer: string;
   sources: ChatSource[];
+  related_questions?: string[];
   mode: 'retrieval_only' | 'llm' | 'fallback';
   grounded: boolean;
   session_id: string;

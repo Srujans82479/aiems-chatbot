@@ -43,6 +43,7 @@ export async function sendChatMessage(
 export interface StreamCallbacks {
   onMeta: (meta: {
     sources: ChatSource[];
+    related_questions?: string[];
     mode: 'retrieval_only' | 'llm' | 'fallback';
     grounded: boolean;
     session_id: string;
@@ -77,6 +78,7 @@ export async function streamChatMessage(
     const data = await sendChatMessage(question, sessionId, history);
     callbacks.onMeta({
       sources: data.sources,
+      related_questions: data.related_questions ?? [],
       mode: data.mode,
       grounded: data.grounded,
       session_id: data.session_id,
@@ -112,6 +114,7 @@ export async function streamChatMessage(
         | {
             type: 'meta';
             sources: ChatSource[];
+            related_questions?: string[];
             mode: 'retrieval_only' | 'llm' | 'fallback';
             grounded: boolean;
             session_id: string;
@@ -124,6 +127,7 @@ export async function streamChatMessage(
       if (payload.type === 'meta') {
         callbacks.onMeta({
           sources: payload.sources,
+          related_questions: payload.related_questions ?? [],
           mode: payload.mode,
           grounded: payload.grounded,
           session_id: payload.session_id,
@@ -193,6 +197,17 @@ export interface ReindexResult {
   status: string;
   documents_indexed: number;
   chunks_indexed: number;
+}
+
+export interface OfficialSiteSyncResult {
+  status: string;
+  changed: boolean;
+  pages_checked: number;
+  pages_fetched: number;
+  synced_at: string;
+  documents_indexed: number;
+  chunks_indexed: number;
+  errors: string[];
 }
 
 async function parseError(response: Response, fallback: string): Promise<string> {
@@ -313,4 +328,15 @@ export async function reindexAdminKnowledgeBase(token: string): Promise<ReindexR
     throw new Error(await parseError(response, 'Re-index failed.'));
   }
   return response.json() as Promise<ReindexResult>;
+}
+
+export async function syncOfficialWebsite(token: string): Promise<OfficialSiteSyncResult> {
+  const response = await fetch(`${API_BASE}/api/admin/sync-website`, {
+    method: 'POST',
+    headers: authHeaders(token),
+  });
+  if (!response.ok) {
+    throw new Error(await parseError(response, 'Website sync failed.'));
+  }
+  return response.json() as Promise<OfficialSiteSyncResult>;
 }
