@@ -1563,13 +1563,15 @@ export function ChatWidget() {
           onBlur={() => setIsHoveringLauncher(false)}
           aria-expanded={isOpen && !isClosing}
           aria-label={isOpen && !isClosing ? 'Close AURA' : 'Ask AURA'}
-          className="inline-flex h-13 items-center gap-2.5 rounded-[8px] border border-[#d65526] bg-[#f36b3b] px-5 text-white shadow-[0_12px_30px_-8px_rgba(243,107,59,0.55)] transition-[background-color,transform,box-shadow] duration-200 hover:bg-[#de5829] hover:shadow-[0_14px_32px_-6px_rgba(243,107,59,0.65)] active:scale-[0.97]"
+          className="inline-flex h-13 items-center gap-2.5 rounded-[8px] border-2 border-[#192f59] bg-[#f36b3b] pl-2 pr-5 text-white shadow-[0_12px_30px_-8px_rgba(25,47,89,0.45)] transition-[background-color,transform,box-shadow] duration-200 hover:bg-[#de5829] hover:shadow-[0_14px_34px_-6px_rgba(25,47,89,0.55)] active:scale-[0.97]"
         >
-          {isOpen && !isClosing ? (
-            <X className="h-[18px] w-[18px] text-white transition-transform duration-200" strokeWidth={1.9} aria-hidden="true" />
-          ) : (
-            <MessageSquare className="h-[18px] w-[18px] text-white transition-transform duration-200" strokeWidth={1.9} aria-hidden="true" />
-          )}
+          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[5px] bg-[#192f59] text-white">
+            {isOpen && !isClosing ? (
+              <X className="h-[17px] w-[17px] transition-transform duration-200" strokeWidth={2} aria-hidden="true" />
+            ) : (
+              <MessageSquare className="h-[17px] w-[17px] transition-transform duration-200" strokeWidth={1.9} aria-hidden="true" />
+            )}
+          </span>
           <span className="hidden text-[14.5px] font-semibold tracking-[0.02em] sm:inline">
             {isOpen && !isClosing ? 'Close AURA' : 'Ask AURA'}
           </span>
