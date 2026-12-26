@@ -1563,14 +1563,14 @@ export function ChatWidget() {
           onBlur={() => setIsHoveringLauncher(false)}
           aria-expanded={isOpen && !isClosing}
           aria-label={isOpen && !isClosing ? 'Close AURA' : 'Ask AURA'}
-          className="inline-flex h-11 items-center gap-2.5 rounded-[6px] border border-[#142442] border-l-[3px] border-l-[#f36b3b] bg-[#192f59] px-4 text-white shadow-[0_10px_28px_-8px_rgba(25,47,89,0.4)] transition-[background-color,transform,box-shadow] duration-200 hover:bg-[#142442] active:scale-[0.97]"
+          className="inline-flex h-13 items-center gap-2.5 rounded-[8px] border border-[#d65526] bg-[#f36b3b] px-5 text-white shadow-[0_12px_30px_-8px_rgba(243,107,59,0.55)] transition-[background-color,transform,box-shadow] duration-200 hover:bg-[#de5829] hover:shadow-[0_14px_32px_-6px_rgba(243,107,59,0.65)] active:scale-[0.97]"
         >
           {isOpen && !isClosing ? (
-            <X className="h-4 w-4 text-white/90 transition-transform duration-200" strokeWidth={1.7} aria-hidden="true" />
+            <X className="h-[18px] w-[18px] text-white transition-transform duration-200" strokeWidth={1.9} aria-hidden="true" />
           ) : (
-            <MessageSquare className="h-4 w-4 text-[#f36b3b] transition-transform duration-200" strokeWidth={1.7} aria-hidden="true" />
+            <MessageSquare className="h-[18px] w-[18px] text-white transition-transform duration-200" strokeWidth={1.9} aria-hidden="true" />
           )}
-          <span className="hidden text-[13px] font-medium tracking-[0.02em] sm:inline">
+          <span className="hidden text-[14.5px] font-semibold tracking-[0.02em] sm:inline">
             {isOpen && !isClosing ? 'Close AURA' : 'Ask AURA'}
           </span>
         </button>
