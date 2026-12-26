@@ -9,10 +9,11 @@
 
 import logging
 import re
+from collections import OrderedDict
 
 import httpx
 from fastapi import APIRouter, HTTPException, Request, status
-from fastapi.responses import Response
+from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.core.config import get_settings
@@ -21,7 +22,9 @@ from app.core.rate_limit import enforce_rate_limit
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["voice"])
 
-MAX_TTS_CHARS = 1200  # protects free-tier monthly character quota
+MAX_TTS_CHARS = 900  # keeps synthesis snappy and protects free-tier quota
+_MAX_CACHE_ITEMS = 32
+_AUDIO_CACHE: OrderedDict[tuple[str, str], bytes] = OrderedDict()
 _KANNADA_RE = re.compile(r"[\u0C80-\u0CFF]")
 _HINDI_RE = re.compile(r"[\u0900-\u097F]")
 
@@ -30,6 +33,22 @@ _EDGE_VOICES = {
     "hi": "hi-IN-SwaraNeural",
     "en": "en-IN-NeerjaNeural",
 }
+
+
+def _cache_get(key: tuple[str, str]) -> bytes | None:
+    audio = _AUDIO_CACHE.get(key)
+    if audio is not None:
+        _AUDIO_CACHE.move_to_end(key)
+    return audio
+
+
+def _cache_put(key: tuple[str, str], audio: bytes) -> None:
+    if not audio:
+        return
+    _AUDIO_CACHE[key] = audio
+    _AUDIO_CACHE.move_to_end(key)
+    while len(_AUDIO_CACHE) > _MAX_CACHE_ITEMS:
+        _AUDIO_CACHE.popitem(last=False)
 
 
 class TTSRequest(BaseModel):
@@ -50,6 +69,23 @@ def _detect_speech_lang(text: str) -> str:
     if _HINDI_RE.search(text):
         return "hi"
     return "en"
+
+
+async def _stream_edge_tts(text: str, lang: str, cache_key: tuple[str, str]):
+    """Streams fluent Kannada/Hindi/Indian-English MP3 chunks directly as generated."""
+    voice = _EDGE_VOICES.get(lang, _EDGE_VOICES["en"])
+    import edge_tts
+
+    communicate = edge_tts.Communicate(text, voice)
+    collected: list[bytes] = []
+    async for chunk in communicate.stream():
+        if chunk.get("type") == "audio":
+            data = chunk.get("data")
+            if data:
+                collected.append(data)
+                yield data
+    if collected:
+        _cache_put(cache_key, b"".join(collected))
 
 
 async def _synthesize_edge_tts(text: str, lang: str) -> bytes | None:
@@ -97,18 +133,34 @@ async def synthesize_speech(payload: TTSRequest, request: Request) -> Response:
         )
 
     lang = _detect_speech_lang(cleaned_text)
+    cache_key = (lang, cleaned_text)
+    cached = _cache_get(cache_key)
+    if cached is not None:
+        return Response(content=cached, media_type="audio/mpeg")
 
-    # 1. Native fluent Kannada / Hindi female voices via free edge-tts
+    # 1. Native fluent Kannada / Hindi female voices via free edge-tts (streamed for faster start)
     if lang in ("kn", "hi"):
-        audio = await _synthesize_edge_tts(cleaned_text, lang)
-        if audio:
-            return Response(content=audio, media_type="audio/mpeg")
+        try:
+            gen = _stream_edge_tts(cleaned_text, lang, cache_key)
+            first_chunk = await anext(gen, None)
+            if first_chunk:
+                async def edge_body():
+                    yield first_chunk
+                    async for more in gen:
+                        yield more
+                return StreamingResponse(
+                    edge_body(),
+                    media_type="audio/mpeg",
+                    headers={"Cache-Control": "private, max-age=300"},
+                )
+        except Exception as exc:
+            logger.warning("edge-tts stream (%s) failed (%s).", lang, type(exc).__name__)
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Regional TTS unavailable; using browser voice.",
         )
 
-    # 2. English: prefer ElevenLabs when configured, otherwise fall back to edge-tts Indian English
+    # 2. English: prefer ElevenLabs (lighter 64kbps MP3 + streaming for lower latency)
     api_key = settings.elevenlabs_api_key.strip()
     voice_id = settings.elevenlabs_voice_id.strip()
     if api_key and voice_id:
@@ -118,7 +170,7 @@ async def synthesize_speech(payload: TTSRequest, request: Request) -> Response:
                 detail="Invalid ELEVENLABS_VOICE_ID format.",
             )
 
-        url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}"
+        url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}/stream"
         headers = {
             "xi-api-key": api_key,
             "Accept": "audio/mpeg",
@@ -132,12 +184,18 @@ async def synthesize_speech(payload: TTSRequest, request: Request) -> Response:
             async with httpx.AsyncClient(timeout=20.0) as client:
                 resp = await client.post(
                     url,
-                    params={"output_format": "mp3_44100_128"},
+                    params={"output_format": "mp3_44100_64"},
                     headers=headers,
                     json=body,
                 )
                 resp.raise_for_status()
-                return Response(content=resp.content, media_type="audio/mpeg")
+                if resp.content:
+                    _cache_put(cache_key, resp.content)
+                    return Response(
+                        content=resp.content,
+                        media_type="audio/mpeg",
+                        headers={"Cache-Control": "private, max-age=300"},
+                    )
         except httpx.HTTPStatusError as exc:
             logger.warning(
                 "ElevenLabs TTS returned HTTP %s; trying edge-tts fallback.",
@@ -151,6 +209,7 @@ async def synthesize_speech(payload: TTSRequest, request: Request) -> Response:
 
     fallback_audio = await _synthesize_edge_tts(cleaned_text, "en")
     if fallback_audio:
+        _cache_put(cache_key, fallback_audio)
         return Response(content=fallback_audio, media_type="audio/mpeg")
 
     raise HTTPException(

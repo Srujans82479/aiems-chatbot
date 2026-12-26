@@ -51,6 +51,8 @@ import { cn } from '@/lib/utils';
 
 const AUTO_EXPAND_AFTER_QUESTIONS = 2;
 const AUTO_MINIMIZE_IDLE_MS = 25_000;
+const TARGET_VOICE_VOLUME = 0.5; // Cap spoken reply volume at 50%
+const VOICE_FADE_IN_MS = 650;
 
 export function ChatWidget() {
   const [isOpen, setIsOpen] = useState(false);
@@ -93,6 +95,8 @@ export function ChatWidget() {
   const abortRef = useRef<AbortController | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioUrlRef = useRef<string | null>(null);
+  const fadeTimerRef = useRef<number | null>(null);
+  const speakRequestIdRef = useRef(0);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
@@ -248,6 +252,11 @@ export function ChatWidget() {
   }, [isOpen]);
 
   const stopSpeaking = () => {
+    speakRequestIdRef.current += 1;
+    if (fadeTimerRef.current !== null) {
+      window.clearInterval(fadeTimerRef.current);
+      fadeTimerRef.current = null;
+    }
     try {
       window.speechSynthesis?.cancel();
     } catch {
@@ -276,33 +285,63 @@ export function ChatWidget() {
       const hasHindi = /[\u0900-\u097F]/.test(clean);
       utterance.lang = hasKannada ? 'kn-IN' : hasHindi ? 'hi-IN' : 'en-IN';
       utterance.rate = 1.0;
+      utterance.volume = TARGET_VOICE_VOLUME;
       window.speechSynthesis.speak(utterance);
     } catch {
       // Ignore speechSynthesis errors gracefully
     }
   };
 
+  const startFadeIn = (player: HTMLAudioElement) => {
+    if (fadeTimerRef.current !== null) {
+      window.clearInterval(fadeTimerRef.current);
+      fadeTimerRef.current = null;
+    }
+    player.volume = 0;
+    const startTime = Date.now();
+    fadeTimerRef.current = window.setInterval(() => {
+      const elapsed = Date.now() - startTime;
+      const progress = Math.min(1, elapsed / VOICE_FADE_IN_MS);
+      const eased = 1 - (1 - progress) * (1 - progress);
+      player.volume = Math.min(TARGET_VOICE_VOLUME, eased * TARGET_VOICE_VOLUME);
+      if (progress >= 1 && fadeTimerRef.current !== null) {
+        window.clearInterval(fadeTimerRef.current);
+        fadeTimerRef.current = null;
+      }
+    }, 30);
+  };
+
   const speakText = (rawText: string) => {
     const clean = stripForSpeech(rawText);
     if (!clean) return;
     stopSpeaking();
+    const reqId = speakRequestIdRef.current;
 
-    // Try ElevenLabs custom voice first; seamlessly fall back to free browser voice if unset/full
+    // Fetch backend MP3 (ElevenLabs for EN, native edge-tts for KN/HI); fall back to browser voice
     void synthesizeSpeechBlob(clean).then((blob) => {
+      if (reqId !== speakRequestIdRef.current) return;
       if (blob && blob.size > 0 && typeof URL !== 'undefined' && 'createObjectURL' in URL) {
         const url = URL.createObjectURL(blob);
         audioUrlRef.current = url;
         const player = new Audio(url);
+        player.volume = 0;
         audioRef.current = player;
         player.onended = () => stopSpeaking();
         player.onerror = () => {
           stopSpeaking();
           speakWithBrowser(clean);
         };
-        void player.play().catch(() => {
-          stopSpeaking();
-          speakWithBrowser(clean);
-        });
+        void player
+          .play()
+          .then(() => {
+            if (reqId === speakRequestIdRef.current) {
+              startFadeIn(player);
+            }
+          })
+          .catch(() => {
+            stopSpeaking();
+            speakWithBrowser(clean);
+          });
         return;
       }
       speakWithBrowser(clean);
@@ -994,11 +1033,24 @@ export function ChatWidget() {
                   <button
                     type="button"
                     onClick={() => {
-                      setVoiceReplyEnabled((prev) => {
-                        const next = !prev;
-                        if (!next) stopSpeaking();
-                        return next;
-                      });
+                      const next = !voiceReplyEnabled;
+                      setVoiceReplyEnabled(next);
+                      if (!next) {
+                        stopSpeaking();
+                        return;
+                      }
+                      // Start speaking the latest reply immediately with smooth fade-in at 50% max volume
+                      const latestReply = [...messages]
+                        .reverse()
+                        .find(
+                          (m) =>
+                            m.role === 'assistant' &&
+                            !m.isError &&
+                            m.content.trim().length > 0,
+                        );
+                      if (latestReply && !isLoading) {
+                        speakText(latestReply.content);
+                      }
                     }}
                     aria-label={voiceReplyEnabled ? 'Mute spoken replies' : 'Speak replies aloud'}
                     aria-pressed={voiceReplyEnabled}
