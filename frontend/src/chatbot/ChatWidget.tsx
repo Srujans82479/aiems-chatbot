@@ -97,6 +97,7 @@ export function ChatWidget() {
   const audioUrlRef = useRef<string | null>(null);
   const fadeTimerRef = useRef<number | null>(null);
   const speakRequestIdRef = useRef(0);
+  const ttsPromiseCacheRef = useRef<Map<string, Promise<Blob | null>>>(new Map());
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
@@ -368,16 +369,45 @@ export function ChatWidget() {
       });
   };
 
+  const fetchSpeechCached = (part: string): Promise<Blob | null> => {
+    const cache = ttsPromiseCacheRef.current;
+    const existing = cache.get(part);
+    if (existing) return existing;
+
+    const promise = synthesizeSpeechBlob(part).then((blob) => {
+      if (!blob || blob.size === 0) {
+        cache.delete(part);
+      }
+      return blob;
+    });
+    cache.set(part, promise);
+    if (cache.size > 16) {
+      const oldestKey = cache.keys().next().value;
+      if (oldestKey !== undefined) cache.delete(oldestKey);
+    }
+    return promise;
+  };
+
+  const prefetchKannadaSpeech = (rawText: string) => {
+    // Only pre-load Kannada/Hindi replies (free edge-tts) so ElevenLabs English quota is never wasted
+    if (!/[\u0C80-\u0CFF]/.test(rawText)) return;
+    const clean = stripForSpeech(rawText);
+    if (!clean) return;
+    const [firstPart, restPart] = splitFirstSentence(clean);
+    void fetchSpeechCached(firstPart);
+    if (restPart) void fetchSpeechCached(restPart);
+  };
+
   const speakText = (rawText: string) => {
     const clean = stripForSpeech(rawText);
     if (!clean) return;
     stopSpeaking();
     const reqId = speakRequestIdRef.current;
 
-    // Fetch first sentence & remainder in parallel so Kannada/English playback starts ~2x sooner
+    // Fetch (or reuse pre-loaded) first sentence & remainder in parallel for instant playback
     const [firstPart, restPart] = splitFirstSentence(clean);
-    const firstPromise = synthesizeSpeechBlob(firstPart);
-    const restPromise = restPart ? synthesizeSpeechBlob(restPart) : null;
+    const firstPromise = fetchSpeechCached(firstPart);
+    const restPromise = restPart ? fetchSpeechCached(restPart) : null;
 
     void firstPromise.then((firstBlob) => {
       if (reqId !== speakRequestIdRef.current) return;
@@ -882,6 +912,8 @@ export function ChatWidget() {
             setIsLoading(false);
             if (voiceReplyEnabled && fullReply.trim()) {
               speakText(fullReply);
+            } else if (fullReply.trim()) {
+              prefetchKannadaSpeech(fullReply);
             }
           },
         },
