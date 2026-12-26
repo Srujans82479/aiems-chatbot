@@ -311,40 +311,97 @@ export function ChatWidget() {
     }, 30);
   };
 
+  const splitFirstSentence = (clean: string): [string, string] => {
+    if (clean.length <= 120) return [clean, ''];
+    const match = clean.match(/^(.{25,140}?[.!?।])(?:\s+)(.+)$/);
+    if (match && match[1] && match[2]) {
+      return [match[1].trim(), match[2].trim()];
+    }
+    const commaIdx = clean.indexOf(', ', 45);
+    if (commaIdx > 0 && commaIdx <= 130) {
+      return [clean.slice(0, commaIdx + 1).trim(), clean.slice(commaIdx + 1).trim()];
+    }
+    return [clean, ''];
+  };
+
+  const playAudioBlob = (
+    blob: Blob,
+    reqId: number,
+    fadeIn: boolean,
+    onDone: () => void,
+    onFail: () => void,
+  ) => {
+    if (reqId !== speakRequestIdRef.current) return;
+    if (!blob || blob.size === 0 || typeof URL === 'undefined' || !('createObjectURL' in URL)) {
+      onFail();
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    audioUrlRef.current = url;
+    const player = new Audio(url);
+    player.volume = fadeIn ? 0 : TARGET_VOICE_VOLUME;
+    audioRef.current = player;
+    player.onended = () => {
+      if (audioUrlRef.current === url) {
+        URL.revokeObjectURL(url);
+        audioUrlRef.current = null;
+      }
+      if (audioRef.current === player) {
+        audioRef.current = null;
+      }
+      if (reqId === speakRequestIdRef.current) onDone();
+    };
+    player.onerror = () => {
+      stopSpeaking();
+      onFail();
+    };
+    void player
+      .play()
+      .then(() => {
+        if (reqId === speakRequestIdRef.current && fadeIn) {
+          startFadeIn(player);
+        }
+      })
+      .catch(() => {
+        stopSpeaking();
+        onFail();
+      });
+  };
+
   const speakText = (rawText: string) => {
     const clean = stripForSpeech(rawText);
     if (!clean) return;
     stopSpeaking();
     const reqId = speakRequestIdRef.current;
 
-    // Fetch backend MP3 (ElevenLabs for EN, native edge-tts for KN/HI); fall back to browser voice
-    void synthesizeSpeechBlob(clean).then((blob) => {
+    // Fetch first sentence & remainder in parallel so Kannada/English playback starts ~2x sooner
+    const [firstPart, restPart] = splitFirstSentence(clean);
+    const firstPromise = synthesizeSpeechBlob(firstPart);
+    const restPromise = restPart ? synthesizeSpeechBlob(restPart) : null;
+
+    void firstPromise.then((firstBlob) => {
       if (reqId !== speakRequestIdRef.current) return;
-      if (blob && blob.size > 0 && typeof URL !== 'undefined' && 'createObjectURL' in URL) {
-        const url = URL.createObjectURL(blob);
-        audioUrlRef.current = url;
-        const player = new Audio(url);
-        player.volume = 0;
-        audioRef.current = player;
-        player.onended = () => stopSpeaking();
-        player.onerror = () => {
-          stopSpeaking();
-          speakWithBrowser(clean);
-        };
-        void player
-          .play()
-          .then(() => {
-            if (reqId === speakRequestIdRef.current) {
-              startFadeIn(player);
-            }
-          })
-          .catch(() => {
-            stopSpeaking();
-            speakWithBrowser(clean);
-          });
+      if (!firstBlob || firstBlob.size === 0) {
+        speakWithBrowser(clean);
         return;
       }
-      speakWithBrowser(clean);
+      playAudioBlob(
+        firstBlob,
+        reqId,
+        true,
+        () => {
+          if (!restPromise || reqId !== speakRequestIdRef.current) return;
+          void restPromise.then((restBlob) => {
+            if (reqId !== speakRequestIdRef.current) return;
+            if (!restBlob || restBlob.size === 0) {
+              speakWithBrowser(restPart);
+              return;
+            }
+            playAudioBlob(restBlob, reqId, false, () => stopSpeaking(), () => speakWithBrowser(restPart));
+          });
+        },
+        () => speakWithBrowser(clean),
+      );
     });
   };
 
