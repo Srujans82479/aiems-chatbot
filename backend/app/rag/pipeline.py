@@ -41,6 +41,35 @@ _OOS_WORDS = (
     "movie", "song", "olympic", "swimming", "diving", "pool", "alien", "rocket",
 )
 
+# Nuanced / comparative / reasoning questions bypass canned static Q&A templates
+# so Gemini can synthesize a tailored answer across the full verified knowledge base.
+_NUANCED_QUERY_RE = re.compile(
+    r"\b(why|compare|comparison|difference|differ|vs\.?|versus|better|best|worst|worth|"
+    r"should|recommend|suggest|suitable|mandatory|compulsory|safe|safety|without|before|"
+    r"after|carry|bring|documents?|required|process|steps|tips|pros|cons|review|honest|"
+    r"opinion|experience|chance|chances|possible|if\s+i|can\s+i|could\s+i|stay|sleep|"
+    r"eat|food\s+quality|good\s+for|career|future|scope|salary\s+after)\b",
+    re.IGNORECASE,
+)
+
+_FACULTY_QUERY_RE = re.compile(
+    r"\b(faculty|professor|professors|prof|hod|hods|teacher|teachers|staff|dean|"
+    r"lecturer|assistant|associate|dr\.|sir|madam|mam|who\s+teaches|principal)\b",
+    re.IGNORECASE,
+)
+
+
+def _is_nuanced_query(question: str) -> bool:
+    if _NUANCED_QUERY_RE.search(question):
+        return True
+    words = re.findall(r"[a-zA-Z0-9]+", question)
+    return len(words) >= 8
+
+
+def _is_explicit_oos(question: str, normalized: str = "") -> bool:
+    padded = f" {_clean_phrase(question)} {_clean_phrase(normalized)} "
+    return any(f" {w} " in padded for w in _OOS_WORDS)
+
 _STOP_WORDS = {
     "a", "an", "the", "is", "are", "was", "were", "be", "been", "being", "do", "does", "did",
     "have", "has", "had", "can", "could", "will", "would", "shall", "should", "may", "might",
@@ -746,6 +775,59 @@ class RAGPipeline:
             related_questions=build_related_questions(raw_question, [fake_hit]),
         )
 
+    def _build_gemini_knowledge_context(
+        self,
+        question: str,
+        hits: list[SearchHit],
+        max_chars: int = 32_000,
+    ) -> str:
+        """Builds a compact curated KB reference so Gemini can connect dots across all docs.
+
+        Skips the noisy raw `official_site_live_sync.txt` dump and skips large faculty rosters
+        unless the user actually asks about faculty/HODs/staff/teachers/dean.
+        """
+        if not self.kb_dir.exists():
+            return ""
+        include_faculty = bool(_FACULTY_QUERY_RE.search(question))
+        already_full = {h.chunk.source_file for h in hits}
+        parts: list[str] = []
+        used = 0
+
+        def _priority(p: Path) -> tuple[int, str]:
+            name = p.name
+            if name in already_full:
+                return (1, name)
+            if name.endswith("_faculty.txt") or name == "admin_staff.txt":
+                return (2, name)
+            return (0, name)
+
+        for p in sorted(self.kb_dir.iterdir(), key=_priority):
+            if not p.is_file() or p.suffix.lower() != ".txt":
+                continue
+            if p.name == "official_site_live_sync.txt":
+                continue
+            if (p.name.endswith("_faculty.txt") or p.name == "admin_staff.txt") and not include_faculty:
+                continue
+            try:
+                raw = p.read_text(encoding="utf-8", errors="replace").strip()
+            except Exception:
+                continue
+            if not raw:
+                continue
+            block = f"[Doc: {p.name}]\n{raw}"
+            if used + len(block) > max_chars:
+                continue
+            parts.append(block)
+            used += len(block) + 2
+
+        return "\n\n".join(parts)
+
+    def _has_live_gemini(self) -> bool:
+        return (
+            self.settings.llm_provider.strip().lower() == "gemini"
+            and bool(self.settings.llm_api_key.strip())
+        )
+
     async def ask(
         self,
         question: str,
@@ -782,9 +864,14 @@ class RAGPipeline:
                 )
             return custom_ans
 
-        # Priority 2: Verified static Question Bank (auto-yields if edited OR net-downvoted by users!)
+        # Priority 2: Verified static Question Bank (auto-yields if edited, net-downvoted, OR nuanced with Gemini!)
         rejected_prefixes = get_rejected_answers_for_query(db, question, normalized)
-        qa_entry = self._match_question_bank(effective_question, normalized)
+        use_live_ai = self._has_live_gemini()
+        qa_entry = (
+            None
+            if (use_live_ai and _is_nuanced_query(effective_question))
+            else self._match_question_bank(effective_question, normalized)
+        )
         if qa_entry is not None and not is_answer_rejected(qa_entry.answer, rejected_prefixes):
             final_answer = format_bilingual_answer(
                 qa_entry.answer, qa_entry.topic_id, reply_lang, overridden=False
@@ -822,7 +909,13 @@ class RAGPipeline:
             )
 
         hits = self.retrieve(effective_question)
-        if not hits:
+        is_oos = _is_explicit_oos(effective_question, normalized)
+        kb_reference = (
+            self._build_gemini_knowledge_context(effective_question, hits)
+            if (use_live_ai and not is_oos)
+            else ""
+        )
+        if not hits and not kb_reference:
             fallback_en = (
                 "I don't have information on that right now.\n\n"
                 "Please check https://aiems.edu.in/ or contact the college office directly:\n"
@@ -844,32 +937,61 @@ class RAGPipeline:
             self.settings,
             history=history if used_context or history else None,
             language=reply_lang,
+            kb_reference=kb_reference,
         )
+        if mode_used == "retrieval_only" and not hits:
+            fallback_en = (
+                "I don't have information on that right now.\n\n"
+                "Please check https://aiems.edu.in/ or contact the college office directly:\n"
+                "- **Phone:** +91 9036568150, +91 9141201831\n"
+                "- **Email:** principal@aiems.edu.in"
+            )
+            return RAGAnswer(
+                answer=format_bilingual_answer(fallback_en, "__fallback__", reply_lang),
+                sources=[],
+                mode="fallback",
+                grounded=False,
+                top_score=None,
+                related_questions=build_related_questions(effective_question, [], history),
+            )
         if mode_used == "retrieval_only" and reply_lang != "en":
             answer_text = format_bilingual_answer(
                 answer_text, None, reply_lang, overridden=True
             )
-        sources = [
-            {
-                "title": hit.chunk.title,
-                "source_file": hit.chunk.source_file,
-                "source_url": hit.chunk.source_url,
-                "category": hit.chunk.category,
-                "excerpt": (
-                    hit.chunk.text
-                    if len(hit.chunk.text) <= 240
-                    else hit.chunk.text[:237].rsplit(" ", 1)[0] + "..."
-                ),
-                "score": round(hit.score, 4),
-            }
-            for hit in hits
-        ]
+        sources = (
+            [
+                {
+                    "title": hit.chunk.title,
+                    "source_file": hit.chunk.source_file,
+                    "source_url": hit.chunk.source_url,
+                    "category": hit.chunk.category,
+                    "excerpt": (
+                        hit.chunk.text
+                        if len(hit.chunk.text) <= 240
+                        else hit.chunk.text[:237].rsplit(" ", 1)[0] + "..."
+                    ),
+                    "score": round(hit.score, 4),
+                }
+                for hit in hits
+            ]
+            if hits
+            else [
+                {
+                    "title": "AIEMS Official Knowledge Base",
+                    "source_file": "knowledge_base",
+                    "source_url": "https://aiems.edu.in/",
+                    "category": "General",
+                    "excerpt": "Synthesized from verified AIEMS college documents.",
+                    "score": 0.5,
+                }
+            ]
+        )
         return RAGAnswer(
             answer=answer_text,
             sources=sources,
             mode=mode_used,  # type: ignore[arg-type]
             grounded=True,
-            top_score=round(hits[0].score, 4),
+            top_score=round(hits[0].score, 4) if hits else None,
             related_questions=build_related_questions(effective_question, hits, history),
         )
 
@@ -917,9 +1039,13 @@ class RAGPipeline:
                 )
             return custom_ans, None
 
-        # Priority 2: Verified static Question Bank (auto-yields if edited OR net-downvoted by users!)
+        # Priority 2: Verified static Question Bank (auto-yields if edited, net-downvoted, OR nuanced with Gemini!)
         rejected_prefixes = get_rejected_answers_for_query(db, question, normalized)
-        qa_entry = self._match_question_bank(effective_question, normalized)
+        qa_entry = (
+            None
+            if _is_nuanced_query(effective_question)
+            else self._match_question_bank(effective_question, normalized)
+        )
         if qa_entry is not None and not is_answer_rejected(qa_entry.answer, rejected_prefixes):
             final_answer = format_bilingual_answer(
                 qa_entry.answer, qa_entry.topic_id, reply_lang, overridden=False
@@ -959,7 +1085,13 @@ class RAGPipeline:
             )
 
         hits = self.retrieve(effective_question)
-        if not hits:
+        is_oos = _is_explicit_oos(effective_question, normalized)
+        kb_reference = (
+            self._build_gemini_knowledge_context(effective_question, hits)
+            if not is_oos
+            else ""
+        )
+        if not hits and not kb_reference:
             fallback_en = (
                 "I don't have information on that right now.\n\n"
                 "Please check https://aiems.edu.in/ or contact the college office directly:\n"
@@ -978,28 +1110,41 @@ class RAGPipeline:
                 None,
             )
 
-        sources = [
-            {
-                "title": hit.chunk.title,
-                "source_file": hit.chunk.source_file,
-                "source_url": hit.chunk.source_url,
-                "category": hit.chunk.category,
-                "excerpt": (
-                    hit.chunk.text
-                    if len(hit.chunk.text) <= 240
-                    else hit.chunk.text[:237].rsplit(" ", 1)[0] + "..."
-                ),
-                "score": round(hit.score, 4),
-            }
-            for hit in hits
-        ]
+        sources = (
+            [
+                {
+                    "title": hit.chunk.title,
+                    "source_file": hit.chunk.source_file,
+                    "source_url": hit.chunk.source_url,
+                    "category": hit.chunk.category,
+                    "excerpt": (
+                        hit.chunk.text
+                        if len(hit.chunk.text) <= 240
+                        else hit.chunk.text[:237].rsplit(" ", 1)[0] + "..."
+                    ),
+                    "score": round(hit.score, 4),
+                }
+                for hit in hits
+            ]
+            if hits
+            else [
+                {
+                    "title": "AIEMS Official Knowledge Base",
+                    "source_file": "knowledge_base",
+                    "source_url": "https://aiems.edu.in/",
+                    "category": "General",
+                    "excerpt": "Synthesized from verified AIEMS college documents.",
+                    "score": 0.5,
+                }
+            ]
+        )
         ctx = {
             "effective_question": effective_question,
             "hits": hits,
             "sources": sources,
             "history": history if used_context or history else None,
             "language": reply_lang,
-            "top_score": round(hits[0].score, 4),
+            "top_score": round(hits[0].score, 4) if hits else None,
             "related_questions": build_related_questions(effective_question, hits, history),
             "stream_fn": lambda: stream_gemini_answer(
                 effective_question,
@@ -1007,6 +1152,7 @@ class RAGPipeline:
                 self.settings,
                 history=history if used_context or history else None,
                 language=reply_lang,
+                kb_reference=kb_reference,
             ),
         }
         return None, ctx

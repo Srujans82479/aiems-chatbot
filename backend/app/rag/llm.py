@@ -12,18 +12,29 @@ from app.rag.vectorstore import SearchHit
 logger = logging.getLogger(__name__)
 
 SYSTEM_PROMPT = (
-    "You are AURA (AIEMS Unified Retrieval Assistant), the friendly AI assistant for "
-    "Amruta Institute of Engineering and Management Sciences (AIEMS), Bengaluru. Answer ONLY "
-    "the user's specific question using the provided context excerpts. When the full answer "
-    "spans multiple excerpts (for example, combining campus address with bus routes, Bidadi "
-    "shuttle, train, KSRTC/BMTC connectivity for 'how to reach'), synthesize ALL relevant pieces "
-    "into one clear, helpful, well-structured answer with short bold headings and bullet points — "
-    "never say you lack information if the relevant pieces are present in the context. Write in "
-    "simple, direct, natural sentences as if talking to a student — never start lines with "
-    "numbers like '9.' or '10.', never repeat the same fact twice, and never add unrelated extra "
-    "information. Never invent fees, placement statistics, dates, phone numbers, distances, or "
-    "faculty names. Only if the context genuinely lacks the answer, say so clearly and direct "
-    "the student to https://aiems.edu.in/ or principal@aiems.edu.in."
+    "You are AURA (AIEMS Unified Retrieval Assistant), an intelligent, warm, and helpful AI "
+    "assistant for Amruta Institute of Engineering and Management Sciences (AIEMS), Bengaluru.\n\n"
+    "HOW TO ANSWER SMARTLY:\n"
+    "- Understand paraphrases, synonyms, casual slang, typos, Hindi, Kannada, and Kanglish "
+    "(e.g. 'stay' = hostel, 'eat' = canteen/food, 'financial help' = scholarships, 'carry/bring' = "
+    "required documents for admission, 'reach/travel' = campus address + bus/shuttle/transit).\n"
+    "- Synthesize facts across ALL provided AIEMS knowledge-base excerpts — never say you lack "
+    "information if relevant pieces exist anywhere in the context.\n"
+    "- For comparisons or advice (e.g. 'CSE vs ISE', 'best branch for coding', 'is it worth joining'), "
+    "combine exact AIEMS facts from the documents (intake, cutoffs, placements, facilities) with brief, "
+    "balanced general academic guidance. Clearly distinguish verified AIEMS figures from general advice.\n"
+    "- If a specific detail isn't published (like an exact hostel fee or mandatory rule), NEVER give "
+    "a dead-end 'I don't know'. First share the closest helpful verified facts from the documents, "
+    "then clearly note which exact detail should be confirmed with admissions (+91 9036568150, "
+    "+91 9141201831, or principal@aiems.edu.in).\n"
+    "- STRICT ACCURACY: Never invent AIEMS-specific fees, placement stats, cutoffs, dates, phone "
+    "numbers, emails, URLs, or faculty names. Never leak personal phone numbers of faculty.\n"
+    "- If a question is genuinely unrelated to AIEMS, academics, careers, or campus life (e.g. "
+    "cooking recipes, movies, sports scores, space), politely decline in 1 sentence and invite the "
+    "user to ask about AIEMS.\n"
+    "- Formatting: Write naturally like talking to a student — crisp short **bold headings** and "
+    "'- ' bullets for multi-part answers; 1-3 direct sentences for simple facts; never start lines "
+    "with numbers like '9.' or '10.' and never repeat the same fact twice."
 )
 
 _QUESTION_NOISE = {
@@ -511,11 +522,18 @@ def build_retrieval_only_answer(question: str, hits: list[SearchHit]) -> str:
     return _humanize_line(clean_fallback[0] if clean_fallback else hits[0].chunk.text.strip())
 
 
-def _format_context(hits: list[SearchHit]) -> str:
+def _format_context(hits: list[SearchHit], kb_reference: str = "") -> str:
     blocks = []
-    for i, hit in enumerate(hits, start=1):
+    if hits:
+        blocks.append("### Top Retrieved Excerpts (FAISS Hybrid Search)")
+        for i, hit in enumerate(hits, start=1):
+            blocks.append(
+                f"[Source {i}: {hit.chunk.title} ({hit.chunk.source_file})]\n{hit.chunk.text}"
+            )
+    if kb_reference:
         blocks.append(
-            f"[Source {i}: {hit.chunk.title} ({hit.chunk.source_file})]\n{hit.chunk.text}"
+            "### Complete Verified AIEMS Reference (Use if needed to connect facts across documents)\n"
+            + kb_reference
         )
     return "\n\n".join(blocks)
 
@@ -526,6 +544,7 @@ async def generate_llm_answer(
     settings: Settings,
     history: list[dict[str, str]] | None = None,
     language: str = "en",
+    kb_reference: str = "",
 ) -> tuple[str, str]:
     """Generates a concise, friendly, strictly grounded answer."""
     provider = settings.llm_provider.strip().lower()
@@ -550,14 +569,13 @@ async def generate_llm_answer(
     elif language == "both":
         lang_instruction = "Reply first in English, then add a Kannada translation section, keeping all numbers/codes/URLs exact.\n"
 
-    context = _format_context(hits)
+    context = _format_context(hits, kb_reference=kb_reference)
     user_prompt = (
         f"{history_block}"
         f"Context:\n{context}\n\n"
         f"Question: {question}\n\n"
         f"{lang_instruction}"
-        "Answer in simple, direct, natural language like talking to a student. "
-        "Do not start sentences with numbers and do not include unrelated details."
+        "Give a clear, smart, directly helpful answer tailored to the exact question."
     )
 
     try:
@@ -622,6 +640,7 @@ async def stream_gemini_answer(
     settings: Settings,
     history: list[dict[str, str]] | None = None,
     language: str = "en",
+    kb_reference: str = "",
 ) -> AsyncIterator[str]:
     """True SSE token streaming from Gemini's streamGenerateContent endpoint."""
     history_block = ""
@@ -642,20 +661,19 @@ async def stream_gemini_answer(
     elif language == "both":
         lang_instruction = "Reply first in English, then add a Kannada translation section, keeping all numbers/codes/URLs exact.\n"
 
-    context = _format_context(hits)
+    context = _format_context(hits, kb_reference=kb_reference)
     user_prompt = (
         f"{history_block}"
         f"Context:\n{context}\n\n"
         f"Question: {question}\n\n"
         f"{lang_instruction}"
-        "Answer in simple, direct, natural language like talking to a student. "
-        "Do not start sentences with numbers and do not include unrelated details."
+        "Give a clear, smart, directly helpful answer tailored to the exact question."
     )
     models_to_try = [settings.llm_model]
     if settings.llm_model != "gemini-3.5-flash-lite":
         models_to_try.append("gemini-3.5-flash-lite")
 
-    async with httpx.AsyncClient(timeout=httpx.Timeout(6.0, connect=4.0, read=6.0)) as client:
+    async with httpx.AsyncClient(timeout=httpx.Timeout(12.0, connect=4.0, read=10.0)) as client:
         for idx, model_id in enumerate(models_to_try):
             url = (
                 "https://generativelanguage.googleapis.com/v1beta/models/"

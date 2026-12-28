@@ -1075,3 +1075,39 @@ def test_dislike_reason_upserts_and_custom_qa_auto_polish(test_client):
     chat_r = test_client.post("/api/chat", json={"question": "evening shuttle timing"})
     assert chat_r.status_code == 200
     assert chat_r.json()["answer"] == saved_ans
+
+
+def test_smart_gemini_context_and_nuanced_query_routing():
+    from pathlib import Path
+
+    from app.core.config import Settings
+    from app.rag.pipeline import RAGPipeline, _is_explicit_oos, _is_nuanced_query
+
+    assert _is_nuanced_query("difference between cse and ise") is True
+    assert _is_nuanced_query("where can i stay during engineering") is True
+    assert _is_nuanced_query("which branch is best for coding") is True
+    assert _is_nuanced_query("is the campus safe for girls") is True
+    assert _is_nuanced_query("cse fee") is False
+    assert _is_nuanced_query("kcet code") is False
+    assert _is_explicit_oos("how to reach mars") is True
+    assert _is_explicit_oos("give me a cake recipe") is True
+    assert _is_explicit_oos("where can i stay during engineering") is False
+
+    kb_dir = Path(__file__).resolve().parent.parent / "knowledge_base"
+    cfg = Settings(
+        knowledge_base_dir=str(kb_dir),
+        faiss_index_dir=str(Path(__file__).resolve().parent.parent / "data" / "faiss_index"),
+        llm_provider="gemini",
+        llm_api_key="dummy-key-for-test",
+    )
+    pipe = RAGPipeline(settings=cfg, embedding_provider=DeterministicTestEmbeddings())
+
+    ctx_general = pipe._build_gemini_knowledge_context("where can i stay during engineering", [])
+    assert "hostel_and_facilities.txt" in ctx_general
+    assert "official_site_live_sync.txt" not in ctx_general
+    # Faculty rosters excluded on non-faculty queries to stay fast & compact
+    assert "cse_faculty.txt" not in ctx_general
+    assert len(ctx_general) <= 32_000
+
+    ctx_faculty = pipe._build_gemini_knowledge_context("who are the cse professors?", [])
+    assert "cse_faculty.txt" in ctx_faculty
