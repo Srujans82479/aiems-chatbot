@@ -195,14 +195,18 @@ describe('AURA AdminPanel', () => {
     });
 
     await user.click(screen.getByRole('button', { name: /Add Answer/i }));
+    expect(screen.getByRole('button', { name: /Polish with AI/i })).toBeInTheDocument();
+    expect(
+      screen.getByLabelText(/Auto-format wording into a clean student-friendly reply/i),
+    ).toBeChecked();
     await user.type(
-      screen.getByPlaceholderText(/Write a clear, direct verified answer/i),
+      screen.getByPlaceholderText(/Write rough notes/i),
       'Contact hostel warden for current mess fee.',
     );
     await user.click(screen.getByRole('button', { name: /Save Q&A/i }));
 
     await waitFor(() => {
-      expect(screen.getByText(/Custom Q&A saved/i)).toBeInTheDocument();
+      expect(screen.getByText(/Custom Q&A.*saved/i)).toBeInTheDocument();
     });
   });
 });

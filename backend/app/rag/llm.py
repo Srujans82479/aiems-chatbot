@@ -14,12 +14,16 @@ logger = logging.getLogger(__name__)
 SYSTEM_PROMPT = (
     "You are AURA (AIEMS Unified Retrieval Assistant), the friendly AI assistant for "
     "Amruta Institute of Engineering and Management Sciences (AIEMS), Bengaluru. Answer ONLY "
-    "the user's specific question using the provided context excerpts. Write in simple, direct, "
-    "natural sentences as if talking to a student — never start lines with numbers like '9.' or "
-    "'10.', never repeat the same fact twice, and never add unrelated extra information. Never "
-    "invent fees, placement statistics, dates, phone numbers, or faculty names. If the context "
-    "does not contain the answer, say so clearly and direct the student to https://aiems.edu.in/ "
-    "or principal@aiems.edu.in."
+    "the user's specific question using the provided context excerpts. When the full answer "
+    "spans multiple excerpts (for example, combining campus address with bus routes, Bidadi "
+    "shuttle, train, KSRTC/BMTC connectivity for 'how to reach'), synthesize ALL relevant pieces "
+    "into one clear, helpful, well-structured answer with short bold headings and bullet points — "
+    "never say you lack information if the relevant pieces are present in the context. Write in "
+    "simple, direct, natural sentences as if talking to a student — never start lines with "
+    "numbers like '9.' or '10.', never repeat the same fact twice, and never add unrelated extra "
+    "information. Never invent fees, placement statistics, dates, phone numbers, distances, or "
+    "faculty names. Only if the context genuinely lacks the answer, say so clearly and direct "
+    "the student to https://aiems.edu.in/ or principal@aiems.edu.in."
 )
 
 _QUESTION_NOISE = {
@@ -206,6 +210,66 @@ def _format_section_conversational(raw_lines: list[str]) -> str:
     return f"{heading}\n" + "\n".join(body_lines)
 
 
+def _build_directions_synthesis(hits: list[SearchHit]) -> str | None:
+    """Combines address (location_and_contact.txt) + transit (transportation.txt) cleanly."""
+    addr_lines: list[str] = []
+    bus_lines: list[str] = []
+    shuttle_lines: list[str] = []
+    transit_lines: list[str] = []
+
+    for hit in hits:
+        sf = hit.chunk.source_file
+        raw_lines = [ln.strip() for ln in hit.chunk.text.splitlines() if ln.strip()]
+        if sf == "location_and_contact.txt":
+            in_addr = False
+            for ln in raw_lines:
+                if ln.lower().startswith("official address"):
+                    in_addr = True
+                    continue
+                if in_addr:
+                    if ln.endswith(":"):
+                        break
+                    addr_lines.append(ln)
+        elif sf == "transportation.txt":
+            for ln in raw_lines:
+                low = ln.lower()
+                if low.startswith(("additional details", "bus fleet", "bidadi shuttle service")):
+                    continue
+                cleaned = _EDITORIAL_PARENS_RE.sub("", _strip_prefix(ln)).strip()
+                cleaned = re.sub(r"\s{2,}", " ", cleaned)
+                if not cleaned:
+                    continue
+                if "shuttle" in low and cleaned not in shuttle_lines:
+                    shuttle_lines.append(cleaned)
+                elif any(k in low for k in ("train", "ksrtc", "bmtc", "public transit")):
+                    if cleaned not in transit_lines:
+                        transit_lines.append(cleaned)
+                elif any(
+                    k in low
+                    for k in ("eight routes", "50 km", "ramanagara", "jayanagar", "kengeri", "rajajinagar")
+                ):
+                    if cleaned not in bus_lines:
+                        bus_lines.append(cleaned)
+
+    if not (addr_lines or bus_lines or shuttle_lines or transit_lines):
+        return None
+
+    sections: list[str] = []
+    if addr_lines:
+        clean_addr = ", ".join(ln.rstrip(" ,.") for ln in addr_lines if ln.strip())
+        sections.append("**Campus Address**\n" + clean_addr + ".")
+    travel_bullets: list[str] = []
+    if bus_lines:
+        travel_bullets.append("- **College Bus:** " + " ".join(bus_lines))
+    if shuttle_lines:
+        travel_bullets.append("- **Bidadi Shuttle:** " + " ".join(shuttle_lines))
+    if transit_lines:
+        travel_bullets.append("- **Public Transit:** " + " ".join(transit_lines))
+    if travel_bullets:
+        sections.append("**How to Get There**\n" + "\n".join(travel_bullets))
+    return "\n\n".join(sections)
+
+
 def build_retrieval_only_answer(question: str, hits: list[SearchHit]) -> str:
     """Returns concise, friendly, human-sounding lines answering the user's specific question."""
     if not hits:
@@ -217,6 +281,14 @@ def build_retrieval_only_answer(question: str, hits: list[SearchHit]) -> str:
 
     focus_terms = _tokenize_focus(question)
     q_lower = question.lower()
+
+    if any(
+        p in q_lower
+        for p in ("how to reach", "how do i reach", "how can i reach", "how to get to", "how to go to", "way to", "directions", "commute")
+    ) or ({"directions", "transport"}.issubset(set(focus_terms)) and "location" in focus_terms):
+        combined = _build_directions_synthesis(hits)
+        if combined:
+            return combined
 
     # Recognize B.E. branch names AND "engineering"/"engg" as undergraduate B.E. intent
     _be_branch_aliases = (
@@ -628,3 +700,150 @@ async def stream_gemini_answer(
                 if emitted_any:
                     return
         raise RuntimeError("All Gemini stream attempts timed out or failed.")
+
+
+def _polish_answer_locally(raw_answer: str) -> str:
+    """Deterministic cleanup turning rough admin notes into clean, student-friendly prose/bullets."""
+    text = raw_answer.strip()
+    if not text:
+        return text
+
+    # Preserve already well-structured answers that use markdown headings/bullets
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    if any(ln.startswith(("- ", "• ", "**")) for ln in lines):
+        cleaned_lines: list[str] = []
+        for ln in lines:
+            if ln.startswith("• "):
+                ln = "- " + ln[2:].strip()
+            ln = re.sub(r"[ \t]{2,}", " ", ln)
+            cleaned_lines.append(ln)
+        return "\n".join(cleaned_lines)
+
+    # Split semicolon/pipe/newline-separated rough points into clean bullets
+    parts: list[str] = []
+    for ln in lines:
+        sub_parts = [p.strip() for p in re.split(r"\s*[;|]\s*", ln) if p.strip()]
+        parts.extend(sub_parts)
+
+    def _clean_sentence(s: str) -> str:
+        s = re.sub(r"^(?:[-•*]\s+|\d+[.)]\s+)+", "", s).strip()
+        s = re.sub(r"[ \t]{2,}", " ", s)
+        s = s.replace(" ,", ",").replace(" .", ".").replace(" ;", ";")
+        if s and s[0].islower() and not s.startswith(("http://", "https://")):
+            s = s[0].upper() + s[1:]
+        if s and s[-1] not in ".?!:":
+            s += "."
+        return s
+
+    if len(parts) == 1:
+        return _clean_sentence(parts[0])
+    return "\n".join(f"- {_clean_sentence(p)}" for p in parts)
+
+
+async def polish_admin_answer(
+    question_triggers: str,
+    raw_answer: str,
+    settings: Settings,
+) -> tuple[str, bool]:
+    """Rewrites a rough manual admin answer into a polished, presentable AURA reply.
+
+    Returns (formatted_answer, used_ai). Always preserves every exact fact, number,
+    date, fee, phone number, email, and URL; falls back cleanly to local cleanup when
+    no LLM API key is configured or the provider fails.
+    """
+    cleaned_raw = raw_answer.strip()
+    if not cleaned_raw:
+        return cleaned_raw, False
+
+    provider = settings.llm_provider.strip().lower()
+    if provider != "gemini" or not settings.llm_api_key.strip():
+        return _polish_answer_locally(cleaned_raw), False
+
+    system_prompt = (
+        "You are an editor for AURA, the official AI assistant of AIEMS Bengaluru. "
+        "Rewrite the admin's rough draft answer into clear, warm, polished, student-friendly "
+        "English ready to display inside a chat bubble. Keep short single facts as 1-2 crisp "
+        "sentences; format multi-part details using a short **bold heading** and '- ' bullets. "
+        "STRICT RULES: Preserve EVERY exact fact, number, amount, date, timing, name, phone "
+        "number, email, and URL verbatim. Do NOT add new facts, assumptions, greetings like "
+        "'Sure!', or meta-commentary. Output ONLY the polished reply."
+    )
+    user_prompt = (
+        f"Question topic(s): {question_triggers.strip()}\n"
+        f"Admin rough note:\n{cleaned_raw}\n\n"
+        "Polished student-facing reply:"
+    )
+
+    try:
+        async with httpx.AsyncClient(timeout=8.0) as client:
+            url = (
+                "https://generativelanguage.googleapis.com/v1beta/models/"
+                f"{settings.llm_model}:generateContent"
+            )
+            response = await client.post(
+                url,
+                headers={"x-goog-api-key": settings.llm_api_key},
+                json={
+                    "system_instruction": {"parts": [{"text": system_prompt}]},
+                    "contents": [{"parts": [{"text": user_prompt}]}],
+                },
+            )
+            response.raise_for_status()
+            data = response.json()
+            polished = data["candidates"][0]["content"]["parts"][0]["text"].strip()
+            if polished:
+                return polished, True
+    except Exception as exc:
+        logger.warning(
+            "Admin QA polish via Gemini failed (%s); using local cleanup.",
+            type(exc).__name__,
+        )
+
+    return _polish_answer_locally(cleaned_raw), False
+
+
+async def translate_custom_answer(
+    answer: str,
+    settings: Settings,
+    language: str,
+) -> str | None:
+    """Translates a verified custom Q&A answer cleanly via Gemini when requested in kn/hi/both."""
+    provider = settings.llm_provider.strip().lower()
+    if provider != "gemini" or not settings.llm_api_key.strip() or language == "en":
+        return None
+
+    target_desc = {
+        "kn": "natural Kannada script",
+        "hi": "natural Hindi (Devanagari script)",
+        "both": "English first, then a '**ಕನ್ನಡ:**' Kannada translation section",
+    }.get(language)
+    if not target_desc:
+        return None
+
+    prompt = (
+        f"Translate the following verified college notice into {target_desc}. "
+        "Keep every phone number, email, URL, fee, date, and code exact. Keep clean bullet formatting.\n\n"
+        f"{answer}"
+    )
+    try:
+        async with httpx.AsyncClient(timeout=8.0) as client:
+            url = (
+                "https://generativelanguage.googleapis.com/v1beta/models/"
+                f"{settings.llm_model}:generateContent"
+            )
+            response = await client.post(
+                url,
+                headers={"x-goog-api-key": settings.llm_api_key},
+                json={
+                    "system_instruction": {
+                        "parts": [{"text": "You are a precise bilingual translator. Output only the translated reply."}]
+                    },
+                    "contents": [{"parts": [{"text": prompt}]}],
+                },
+            )
+            response.raise_for_status()
+            data = response.json()
+            translated = data["candidates"][0]["content"]["parts"][0]["text"].strip()
+            return translated or None
+    except Exception:
+        return None

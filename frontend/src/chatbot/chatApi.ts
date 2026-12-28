@@ -416,6 +416,21 @@ export async function listCustomQA(token: string): Promise<CustomQAItem[]> {
   return response.json() as Promise<CustomQAItem[]>;
 }
 
+export async function polishCustomQA(
+  token: string,
+  payload: { question_triggers: string; answer: string },
+): Promise<{ polished_answer: string; used_ai: boolean }> {
+  const response = await fetch(`${API_BASE}/api/admin/qa/polish`, {
+    method: 'POST',
+    headers: { ...authHeaders(token), 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    throw new Error(await parseError(response, 'Could not polish answer.'));
+  }
+  return response.json() as Promise<{ polished_answer: string; used_ai: boolean }>;
+}
+
 export async function saveCustomQA(
   token: string,
   payload: {
@@ -423,6 +438,7 @@ export async function saveCustomQA(
     answer: string;
     category: string;
     source_url?: string;
+    auto_format?: boolean;
   },
   editId?: number,
 ): Promise<CustomQAItem> {

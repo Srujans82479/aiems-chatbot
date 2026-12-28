@@ -13,6 +13,7 @@ from app.core.config import get_settings
 from app.core.rate_limit import enforce_rate_limit
 from app.core.security import create_admin_token, verify_admin_key
 from app.db.models import ChatInteraction, CustomQA, DocumentRecord, FeedbackEntry, get_db
+from app.rag.llm import polish_admin_answer
 from app.rag.loader import load_document
 from app.schemas.api import (
     AdminAnalyticsResponse,
@@ -26,6 +27,8 @@ from app.schemas.api import (
     DocumentResponse,
     FeedbackNoteItem,
     OfficialSiteSyncResponse,
+    PolishQARequest,
+    PolishQAResponse,
     ReindexResponse,
 )
 
@@ -370,14 +373,34 @@ def list_custom_qa(db: Session = Depends(get_db)) -> list[CustomQAResponse]:
     ]
 
 
+@router.post("/qa/polish", response_model=PolishQAResponse)
+async def polish_custom_qa(
+    payload: PolishQARequest,
+    request: Request,
+) -> PolishQAResponse:
+    """Rewrites a rough admin draft into a clean, student-ready reply without changing facts."""
+    settings = getattr(request.app.state, "settings", None) or get_settings()
+    polished, used_ai = await polish_admin_answer(
+        payload.question_triggers, payload.answer, settings
+    )
+    return PolishQAResponse(polished_answer=polished, used_ai=used_ai)
+
+
 @router.post("/qa", response_model=CustomQAResponse)
-def create_custom_qa(
+async def create_custom_qa(
     payload: CustomQARequest,
+    request: Request,
     db: Session = Depends(get_db),
 ) -> CustomQAResponse:
+    settings = getattr(request.app.state, "settings", None) or get_settings()
+    final_answer = payload.answer.strip()
+    if payload.auto_format:
+        final_answer, _ = await polish_admin_answer(
+            payload.question_triggers, final_answer, settings
+        )
     row = CustomQA(
         question_triggers=payload.question_triggers.strip(),
-        answer=payload.answer.strip(),
+        answer=final_answer,
         category=payload.category.strip() or "General",
         source_url=(payload.source_url.strip() if payload.source_url else None),
         updated_at=datetime.now(timezone.utc),
@@ -396,16 +419,23 @@ def create_custom_qa(
 
 
 @router.put("/qa/{qa_id}", response_model=CustomQAResponse)
-def update_custom_qa(
+async def update_custom_qa(
     qa_id: int,
     payload: CustomQARequest,
+    request: Request,
     db: Session = Depends(get_db),
 ) -> CustomQAResponse:
     row = db.query(CustomQA).filter(CustomQA.id == qa_id).first()
     if row is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Q&A entry not found.")
+    settings = getattr(request.app.state, "settings", None) or get_settings()
+    final_answer = payload.answer.strip()
+    if payload.auto_format:
+        final_answer, _ = await polish_admin_answer(
+            payload.question_triggers, final_answer, settings
+        )
     row.question_triggers = payload.question_triggers.strip()
-    row.answer = payload.answer.strip()
+    row.answer = final_answer
     row.category = payload.category.strip() or "General"
     row.source_url = payload.source_url.strip() if payload.source_url else None
     row.updated_at = datetime.now(timezone.utc)

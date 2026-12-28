@@ -19,7 +19,7 @@ from app.rag.feedback_learner import get_rejected_answers_for_query, is_answer_r
 from app.rag.followups import build_related_questions
 from app.rag.homepage_sync import sync_homepage_data_to_kb
 from app.rag.kannada_support import detect_reply_language, format_bilingual_answer
-from app.rag.llm import generate_llm_answer, stream_gemini_answer
+from app.rag.llm import generate_llm_answer, stream_gemini_answer, translate_custom_answer
 from app.rag.loader import load_directory
 from app.rag.official_site_sync import OfficialSyncResult, sync_official_website_to_kb
 from app.rag.query_normalizer import build_vocab_from_texts, normalize_query
@@ -27,6 +27,19 @@ from app.rag.question_bank import QUESTION_BANK, QAEntry
 from app.rag.vectorstore import FaissVectorStore, SearchHit
 
 _SHORT_DOMAIN_TOKENS = {"be", "ug", "pg", "cs", "ec", "ce", "ai", "ml", "ig", "fb", "mt", "bh", "gh"}
+
+_DIRECTIONS_QUERY_RE = re.compile(
+    r"\b(reach|directions?|how\s+(?:do\s+i|can\s+i|to)\s+(?:go|get|come|travel|commute|reach)|"
+    r"way\s+to|commute|travel\s+to|nearest\s+(?:station|stop|metro|bus|train)|"
+    r"route\s+to|hege\s+(?:hogodu|hogbeku)|kaise\s+(?:pahuche|jaye))\b",
+    re.IGNORECASE,
+)
+
+_OOS_WORDS = (
+    "mars", "marz", "submarine", "submrne", "spaceship", "moon", "nasa", "fifa",
+    "cake", "pizza", "recipe", "cricket", "football", "bitcoin", "crypto", "weather",
+    "movie", "song", "olympic", "swimming", "diving", "pool", "alien", "rocket",
+)
 
 _STOP_WORDS = {
     "a", "an", "the", "is", "are", "was", "were", "be", "been", "being", "do", "does", "did",
@@ -262,12 +275,13 @@ class RAGPipeline:
         combined_low = f" {raw_clean} {norm_clean} "
 
         # Guard: if query contains unrelated out-of-scope words (e.g. mars, cake, submarine), reject!
-        out_of_scope_words = (
-            "mars", "marz", "submarine", "submrne", "spaceship", "moon", "nasa", "fifa",
-            "cake", "pizza", "recipe", "cricket", "football", "bitcoin", "crypto", "weather",
-            "movie", "song", "olympic", "swimming", "diving", "pool", "alien", "rocket",
-        )
-        if any(f" {w} " in combined_low for w in out_of_scope_words):
+        if any(f" {w} " in combined_low for w in _OOS_WORDS):
+            return None
+
+        # Multi-part "how to reach" / directions queries should synthesize address + transport via RAG
+        if _DIRECTIONS_QUERY_RE.search(raw_question) and not any(
+            k in raw_clean for k in ("fee", "fees", "admission", "cutoff", "placement", "bvvs")
+        ):
             return None
 
         def allowed(entry: QAEntry) -> bool:
@@ -453,6 +467,14 @@ class RAGPipeline:
             return []
         normalized = normalize_query(question, self._vocab)
         focus_terms = _extract_focus_terms(normalized)
+        q_low_raw = question.lower()
+        padded_low = f" {_clean_phrase(q_low_raw)} {_clean_phrase(normalized)} "
+        if any(f" {w} " in padded_low for w in _OOS_WORDS):
+            return []
+        is_directions_query = bool(
+            (_DIRECTIONS_QUERY_RE.search(q_low_raw) or _DIRECTIONS_QUERY_RE.search(normalized))
+            and not any(k in q_low_raw for k in ("bvvs", "trust", "placement", "admission"))
+        )
 
         # Anchor short campus queries with "AIEMS" only for embedding similarity
         embed_query = normalized if "aiems" in normalized.lower() else f"AIEMS {normalized}"
@@ -486,7 +508,15 @@ class RAGPipeline:
         )
         if focus_terms:
             for chunk in self.vectorstore._chunks:
-                if chunk.chunk_id in candidate_by_id:
+                existing = candidate_by_id.get(chunk.chunk_id)
+                if is_directions_query and chunk.source_file in {
+                    "location_and_contact.txt",
+                    "transportation.txt",
+                }:
+                    if existing is None or existing.score < 0.50:
+                        candidate_by_id[chunk.chunk_id] = SearchHit(chunk=chunk, score=0.50)
+                    continue
+                if existing is not None:
                     continue
                 low = f"{chunk.title} {chunk.text}".lower()
                 toks = set(re.findall(r"[a-z0-9]+", low))
@@ -561,6 +591,14 @@ class RAGPipeline:
             # Keep raw scraped official-site menu dumps from outranking clean curated KB docs
             if hit.chunk.source_file == "official_site_live_sync.txt":
                 bonus -= 0.18
+            # Directions / "how to reach" queries should combine official address + bus/shuttle/transit
+            if is_directions_query:
+                if hit.chunk.source_file == "location_and_contact.txt" and "official address" in low:
+                    bonus += 0.55
+                elif hit.chunk.source_file == "transportation.txt":
+                    bonus += 0.55
+                elif hit.chunk.source_file in {"about_aiems.txt", "admissions_and_scholarships.txt"}:
+                    bonus -= 0.25
 
             hybrid_score = min(1.0, hit.score + coverage * 0.28 + bonus)
 
@@ -577,6 +615,49 @@ class RAGPipeline:
 
         scored.sort(key=lambda pair: pair[0], reverse=True)
         top_hits = [pair[1] for pair in scored[: self.settings.top_k]]
+
+        # Ensure multi-source synthesis for directions queries (address + bus/shuttle/transit)
+        if is_directions_query:
+            ordered_dir: list[SearchHit] = []
+            seen_ids: set[str] = set()
+            # 1. Official Address chunk from location_and_contact.txt
+            addr_hit = next(
+                (
+                    pair[1]
+                    for pair in scored
+                    if pair[1].chunk.source_file == "location_and_contact.txt"
+                    and "official address" in pair[1].chunk.text.lower()
+                ),
+                None,
+            ) or next(
+                (
+                    pair[1]
+                    for pair in scored
+                    if pair[1].chunk.source_file == "location_and_contact.txt"
+                ),
+                None,
+            )
+            if addr_hit is not None:
+                ordered_dir.append(addr_hit)
+                seen_ids.add(addr_hit.chunk.chunk_id)
+            # 2. All transportation.txt chunks (routes, Bidadi shuttle, train/KSRTC/BMTC)
+            for pair in scored:
+                hit = pair[1]
+                if hit.chunk.source_file == "transportation.txt" and hit.chunk.chunk_id not in seen_ids:
+                    ordered_dir.append(hit)
+                    seen_ids.add(hit.chunk.chunk_id)
+                    if len(ordered_dir) >= self.settings.top_k:
+                        break
+            # 3. Fill remaining slots with top scored hits
+            for pair in scored:
+                hit = pair[1]
+                if hit.chunk.chunk_id not in seen_ids:
+                    ordered_dir.append(hit)
+                    seen_ids.add(hit.chunk.chunk_id)
+                    if len(ordered_dir) >= self.settings.top_k:
+                        break
+            if ordered_dir:
+                top_hits = ordered_dir
 
         # Final lexical grounding guard so "AIEMS submarine on Mars" is ALWAYS rejected
         if not _has_lexical_grounding(normalized, top_hits):
@@ -693,7 +774,10 @@ class RAGPipeline:
         custom_ans = self._match_custom_qa(effective_question, normalized, db)
         if custom_ans is not None:
             if reply_lang != "en":
-                custom_ans.answer = format_bilingual_answer(
+                translated = await translate_custom_answer(
+                    custom_ans.answer, self.settings, reply_lang
+                )
+                custom_ans.answer = translated or format_bilingual_answer(
                     custom_ans.answer, None, reply_lang, overridden=True
                 )
             return custom_ans
@@ -825,7 +909,10 @@ class RAGPipeline:
         custom_ans = self._match_custom_qa(effective_question, normalized, db)
         if custom_ans is not None:
             if reply_lang != "en":
-                custom_ans.answer = format_bilingual_answer(
+                translated = await translate_custom_answer(
+                    custom_ans.answer, self.settings, reply_lang
+                )
+                custom_ans.answer = translated or format_bilingual_answer(
                     custom_ans.answer, None, reply_lang, overridden=True
                 )
             return custom_ans, None

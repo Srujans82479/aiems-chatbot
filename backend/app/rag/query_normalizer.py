@@ -428,6 +428,24 @@ _SLANG_PHRASES = [
     "real talk",
 ]
 
+# Multi-word travel / directions phrasings mapped to combined address + transit retrieval terms
+_DIRECTIONS_PHRASE_RE = re.compile(
+    r"\b("
+    r"how\s+(?:do\s+i|can\s+i|to)\s+(?:reach|get\s+to|go\s+to|come\s+to|travel\s+to|commute\s+to)|"
+    r"way\s+to\s+(?:reach|get\s+to|go\s+to|the\s+college|college|aiems|campus)|"
+    r"directions?\s+to|route\s+to\s+(?:college|aiems|campus)|"
+    r"nearest\s+(?:railway|train|metro|bus)\s+(?:station|stop)|"
+    r"hege\s+(?:hogodu|hogbeku|barodu|barbeku)|"
+    r"kaise\s+(?:pahuche|pahunchu|jaye|jaun)"
+    r")\b",
+    re.IGNORECASE,
+)
+
+_OOS_GUARD_RE = re.compile(
+    r"\b(mars|marz|moon|nasa|fifa|cake|pizza|recipe|submarine|spaceship|rocket|alien|bitcoin|crypto)\b",
+    re.IGNORECASE,
+)
+
 
 def build_vocab_from_texts(texts: list[str]) -> set[str]:
     """Extracts lowercase domain vocabulary words (len >= 4) from indexed KB chunks."""
@@ -477,6 +495,12 @@ def normalize_query(raw_query: str, vocab: set[str] | None = None) -> str:
     cleaned = re.sub(r"[^a-z0-9\s]", " ", cleaned)
     for phrase in _SLANG_PHRASES:
         cleaned = cleaned.replace(phrase, " ")
+
+    # Expand natural travel/directions queries so RAG pulls BOTH address & transport docs
+    if _DIRECTIONS_PHRASE_RE.search(cleaned) and not _OOS_GUARD_RE.search(cleaned):
+        cleaned = _DIRECTIONS_PHRASE_RE.sub(
+            " directions location address transport bus shuttle train ", cleaned
+        )
 
     raw_tokens = [t for t in cleaned.split() if t]
     normalized_tokens: list[str] = []

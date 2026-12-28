@@ -955,3 +955,123 @@ def test_stream_tokenizer_preserves_leading_and_standalone_spaces():
     assert "placement cell" in rebuilt
     assert "provides training" in rebuilt
     assert "Visit https://aiems.edu.in/" in rebuilt
+
+
+def test_how_to_reach_synthesizes_location_and_transport(tmp_path):
+    from app.core.config import Settings
+    from app.main import create_app
+
+    kb = tmp_path / "kb"
+    kb.mkdir()
+    (kb / "about_aiems.txt").write_text(
+        "TITLE: About AIEMS\nCATEGORY: Overview\n\n"
+        "BVVS has wide reach across Karnataka with 145 institutions.",
+        encoding="utf-8",
+    )
+    (kb / "location_and_contact.txt").write_text(
+        "TITLE: Contacts & Address\nCATEGORY: Contact\n"
+        "SOURCE_URL: https://aiems.edu.in/contact/\n\n"
+        "Official Address:\n"
+        "Amruta Institute of Engineering and Management Sciences (AIEMS)\n"
+        "Bidadi Industrial Town, near Toyota Kirloskar Motors Road,\n"
+        "Bengaluru, Karnataka - 562109\n\n"
+        "Department & Office Contacts:\n"
+        "- General: principal@aiems.edu.in\n",
+        encoding="utf-8",
+    )
+    (kb / "transportation.txt").write_text(
+        "TITLE: Transportation & Shuttle\nCATEGORY: Transportation\n"
+        "SOURCE_URL: https://aiems.edu.in/transportation/\n\n"
+        "Bus Fleet & Routes:\n"
+        "AIEMS operates buses on eight routes up to 50 km covering Kengeri and Jayanagar.\n\n"
+        "Bidadi Shuttle Service:\n"
+        "Regular shuttle from Bidadi Cross. Free shuttle transport from Bidadi to campus.\n\n"
+        "Additional Details:\n"
+        "- Well connected by train, KSRTC and BMTC public transit services.\n",
+        encoding="utf-8",
+    )
+    cfg = Settings(
+        database_url=f"sqlite:///{(tmp_path / 'reach.db').as_posix()}",
+        faiss_index_dir=str(tmp_path / "faiss"),
+        knowledge_base_dir=str(kb),
+        homepage_data_file="",
+        llm_provider="retrieval_only",
+        official_site_sync_enabled=False,
+        rate_limit_enabled=False,
+    )
+    app = create_app(settings=cfg, embedding_provider=DeterministicTestEmbeddings())
+    with TestClient(app) as client:
+        r = client.post("/api/chat", json={"question": "how to reach clg"})
+        assert r.status_code == 200
+        body = r.json()
+        assert body["grounded"] is True
+        ans_low = body["answer"].lower()
+        assert "bidadi industrial town" in ans_low
+        assert "eight routes" in ans_low
+        assert "shuttle" in ans_low
+        assert "ksrtc" in ans_low or "bmtc" in ans_low
+        src_files = {s["source_file"] for s in body["sources"]}
+        assert "location_and_contact.txt" in src_files
+        assert "transportation.txt" in src_files
+
+        # Out-of-scope "how to reach mars" must still be rejected cleanly!
+        r_oos = client.post("/api/chat", json={"question": "how to reach mars"})
+        assert r_oos.status_code == 200
+        assert r_oos.json()["grounded"] is False
+
+
+def test_dislike_reason_upserts_and_custom_qa_auto_polish(test_client):
+    # 1. Dislike + reason chip updates ONE row instead of double-counting!
+    r = test_client.post("/api/chat", json={"question": "What hostel facilities exist?"})
+    iid = r.json()["interaction_id"]
+    f1 = test_client.post("/api/feedback", json={"interaction_id": iid, "rating": "down"})
+    f2 = test_client.post(
+        "/api/feedback",
+        json={"interaction_id": iid, "rating": "down", "comment": "Outdated"},
+    )
+    assert f1.json()["feedback_id"] == f2.json()["feedback_id"]
+
+    headers = {"X-Admin-API-Key": "test-secret-key"}
+    analytics = test_client.get("/api/admin/analytics", headers=headers).json()
+    assert analytics["feedback_down"] == 1
+    assert len(analytics["recent_feedback"]) == 1
+    assert analytics["recent_feedback"][0]["comment"] == "Outdated"
+
+    # Flipping down -> up clears the dislike count cleanly
+    test_client.post("/api/feedback", json={"interaction_id": iid, "rating": "up"})
+    analytics2 = test_client.get("/api/admin/analytics", headers=headers).json()
+    assert analytics2["feedback_down"] == 0
+    assert analytics2["feedback_up"] == 1
+
+    # 2. Polish preview + auto-format on save turns rough admin notes into clean bullets
+    polish_resp = test_client.post(
+        "/api/admin/qa/polish",
+        headers=headers,
+        json={
+            "question_triggers": "bus timing",
+            "answer": "bus leaves majestic at 7.30am; fee is Rs 25,000/yr; call +91 9036568150",
+        },
+    )
+    assert polish_resp.status_code == 200
+    polished = polish_resp.json()["polished_answer"]
+    assert "- Bus leaves majestic at 7.30am." in polished
+    assert "- Fee is Rs 25,000/yr." in polished
+    assert "- Call +91 9036568150." in polished
+
+    save_resp = test_client.post(
+        "/api/admin/qa",
+        headers=headers,
+        json={
+            "question_triggers": "evening shuttle timing",
+            "answer": "shuttle departs at 5.15pm; free from campus to bidadi cross",
+            "category": "Transportation",
+        },
+    )
+    assert save_resp.status_code == 200
+    saved_ans = save_resp.json()["answer"]
+    assert saved_ans.startswith("- Shuttle departs at 5.15pm.")
+    assert "free from campus to bidadi cross." in saved_ans.lower()
+
+    chat_r = test_client.post("/api/chat", json={"question": "evening shuttle timing"})
+    assert chat_r.status_code == 200
+    assert chat_r.json()["answer"] == saved_ans

@@ -114,6 +114,17 @@ class CustomQARequest(BaseModel):
     answer: str = Field(..., min_length=2, max_length=5000)
     category: str = Field(default="General", min_length=1, max_length=80)
     source_url: str | None = Field(default=None, max_length=500)
+    auto_format: bool = True
+
+
+class PolishQARequest(BaseModel):
+    question_triggers: str = Field(default="", max_length=2000)
+    answer: str = Field(..., min_length=2, max_length=5000)
+
+
+class PolishQAResponse(BaseModel):
+    polished_answer: str
+    used_ai: bool
 
 
 class CustomQAResponse(BaseModel):

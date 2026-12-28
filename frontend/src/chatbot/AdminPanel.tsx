@@ -15,6 +15,7 @@ import {
   PhoneCall,
   Plus,
   RefreshCw,
+  Sparkles,
   ThumbsDown,
   ThumbsUp,
   Trash2,
@@ -31,6 +32,7 @@ import {
   listAdminDocuments,
   listAdminEnquiries,
   listCustomQA,
+  polishCustomQA,
   readAdminDocument,
   reindexAdminKnowledgeBase,
   saveAdminNote,
@@ -107,7 +109,9 @@ export function AdminPanel({ onBackToChat, onKnowledgeUpdated }: AdminPanelProps
     answer: string;
     category: string;
     source_url: string;
+    auto_format?: boolean;
   } | null>(null);
+  const [polishingQA, setPolishingQA] = useState(false);
   const [editor, setEditor] = useState<EditorState | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -379,6 +383,30 @@ export function AdminPanel({ onBackToChat, onKnowledgeUpdated }: AdminPanelProps
     }
   };
 
+  const handlePolishQA = async () => {
+    if (!token || !qaEditor || qaEditor.answer.trim().length < 2) return;
+    setPolishingQA(true);
+    setError(null);
+    try {
+      const res = await polishCustomQA(token, {
+        question_triggers: qaEditor.question_triggers.trim(),
+        answer: qaEditor.answer.trim(),
+      });
+      setQaEditor((prev) =>
+        prev ? { ...prev, answer: res.polished_answer, auto_format: false } : prev,
+      );
+      showSuccess(
+        res.used_ai
+          ? 'Answer polished with AI — review and click Save Q&A.'
+          : 'Answer formatted cleanly — review and click Save Q&A.',
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not polish answer.');
+    } finally {
+      setPolishingQA(false);
+    }
+  };
+
   const handleSaveQA = async (e: FormEvent) => {
     e.preventDefault();
     if (!token || !qaEditor) return;
@@ -392,13 +420,18 @@ export function AdminPanel({ onBackToChat, onKnowledgeUpdated }: AdminPanelProps
           answer: qaEditor.answer.trim(),
           category: qaEditor.category.trim() || 'General',
           source_url: qaEditor.source_url.trim() || undefined,
+          auto_format: qaEditor.auto_format ?? true,
         },
         qaEditor.editId,
       );
       setQaEditor(null);
       await loadQA(token);
       onKnowledgeUpdated();
-      showSuccess('Custom Q&A saved — AURA answers this immediately!');
+      showSuccess(
+        (qaEditor.auto_format ?? true)
+          ? 'Custom Q&A polished & saved — AURA answers this immediately!'
+          : 'Custom Q&A saved — AURA answers this immediately!',
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save Q&A entry.');
     } finally {
@@ -695,15 +728,35 @@ export function AdminPanel({ onBackToChat, onKnowledgeUpdated }: AdminPanelProps
             </div>
           </div>
           <div className="flex flex-1 flex-col">
-            <label className="mb-1 block text-[11px] font-semibold text-slate-700">Answer</label>
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <label className="block text-[11px] font-semibold text-slate-700">Answer</label>
+              <button
+                type="button"
+                onClick={() => void handlePolishQA()}
+                disabled={busy || polishingQA || qaEditor.answer.trim().length < 2}
+                className="inline-flex items-center gap-1 rounded-[4px] border border-[#cfd5df] bg-white px-2 py-0.5 text-[10px] font-semibold text-[#192f59] transition-colors hover:border-[#192f59] hover:bg-[#eef1f6] disabled:opacity-50"
+              >
+                <Sparkles className="h-3 w-3" strokeWidth={1.7} />
+                <span>{polishingQA ? 'Polishing...' : 'Polish with AI'}</span>
+              </button>
+            </div>
             <textarea
               value={qaEditor.answer}
               onChange={(e) => setQaEditor({ ...qaEditor, answer: e.target.value })}
-              placeholder="Write a clear, direct verified answer..."
+              placeholder="Write rough notes — AURA polishes wording & bullets while keeping every fact exact."
               className="min-h-[120px] flex-1 resize-y rounded-[4px] border border-[#cfd5df] bg-slate-50 p-2.5 text-xs leading-relaxed text-slate-900 focus:border-[#192f59] focus:bg-white focus:outline-none"
               required
               minLength={2}
             />
+            <label className="mt-1.5 inline-flex cursor-pointer items-center gap-1.5 text-[10.5px] text-[#5b6472]">
+              <input
+                type="checkbox"
+                checked={qaEditor.auto_format ?? true}
+                onChange={(e) => setQaEditor({ ...qaEditor, auto_format: e.target.checked })}
+                className="h-3.5 w-3.5 rounded border-[#cfd5df] accent-[#192f59]"
+              />
+              <span>Auto-format wording into a clean student-friendly reply on save</span>
+            </label>
           </div>
           <div className="flex items-center justify-end gap-2 pt-1">
             <Button type="button" variant="outline" size="sm" onClick={() => setQaEditor(null)} disabled={busy}>

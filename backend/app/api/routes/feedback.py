@@ -23,6 +23,24 @@ def submit_feedback(
             detail="Chat interaction not found.",
         )
 
+    # Upsert latest vote per interaction so clicking dislike + choosing a reason chip
+    # enriches the existing feedback row instead of double-counting it.
+    existing = (
+        db.query(FeedbackEntry)
+        .filter(FeedbackEntry.interaction_id == payload.interaction_id)
+        .order_by(FeedbackEntry.created_at.desc(), FeedbackEntry.id.desc())
+        .first()
+    )
+    if existing is not None:
+        existing.rating = payload.rating
+        if payload.comment is not None:
+            existing.comment = payload.comment
+        elif payload.rating == "up":
+            existing.comment = None
+        db.commit()
+        db.refresh(existing)
+        return FeedbackResponse(status="saved", feedback_id=existing.id)
+
     entry = FeedbackEntry(
         interaction_id=payload.interaction_id,
         rating=payload.rating,
