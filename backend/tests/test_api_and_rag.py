@@ -1104,10 +1104,14 @@ def test_smart_gemini_context_and_nuanced_query_routing():
 
     ctx_general = pipe._build_gemini_knowledge_context("where can i stay during engineering", [])
     assert "hostel_and_facilities.txt" in ctx_general
-    assert "official_site_live_sync.txt" not in ctx_general
+    assert "official_site_live_sync.txt" in ctx_general
+    assert "CCTV surveillance" in ctx_general
+    # Repeated site nav headers from official_site_live_sync.txt must be deduplicated
+    assert ctx_general.count("Managing Committee of BVVS") <= 1
     # Faculty rosters excluded on non-faculty queries to stay fast & compact
     assert "cse_faculty.txt" not in ctx_general
-    assert len(ctx_general) <= 32_000
+    assert len(ctx_general) <= 58_000
 
     ctx_faculty = pipe._build_gemini_knowledge_context("who are the cse professors?", [])
     assert "cse_faculty.txt" in ctx_faculty
+    assert len(ctx_faculty) <= 58_000

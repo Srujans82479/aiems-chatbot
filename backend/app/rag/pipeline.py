@@ -775,16 +775,38 @@ class RAGPipeline:
             related_questions=build_related_questions(raw_question, [fake_hit]),
         )
 
+    def _dedup_official_snapshot(self, raw: str) -> str:
+        """Strips repeated navigation menu lines across scraped pages of official_site_live_sync.txt."""
+        seen: set[str] = set()
+        kept: list[str] = []
+        for line in raw.splitlines():
+            stripped = line.strip()
+            if not stripped:
+                if kept and kept[-1] != "":
+                    kept.append("")
+                continue
+            key = stripped.lower()
+            # Always keep page section headers like [Admissions] (https://aiems.edu.in/...)
+            if stripped.startswith("[") and "](" in stripped:
+                kept.append(stripped)
+                continue
+            if key in seen:
+                continue
+            seen.add(key)
+            kept.append(stripped)
+        return "\n".join(kept).strip()
+
     def _build_gemini_knowledge_context(
         self,
         question: str,
         hits: list[SearchHit],
-        max_chars: int = 32_000,
+        max_chars: int = 58_000,
     ) -> str:
-        """Builds a compact curated KB reference so Gemini can connect dots across all docs.
+        """Builds a compact official-only KB reference so Gemini connects dots across all docs.
 
-        Skips the noisy raw `official_site_live_sync.txt` dump and skips large faculty rosters
-        unless the user actually asks about faculty/HODs/staff/teachers/dean.
+        Includes curated knowledge_base/*.txt docs plus a deduplicated snapshot of
+        official_site_live_sync.txt (from https://aiems.edu.in/), and skips large faculty
+        rosters unless the user actually asks about faculty/HODs/staff/teachers/dean.
         """
         if not self.kb_dir.exists():
             return ""
@@ -795,16 +817,16 @@ class RAGPipeline:
 
         def _priority(p: Path) -> tuple[int, str]:
             name = p.name
+            if name == "official_site_live_sync.txt":
+                return (2, name)
             if name in already_full:
                 return (1, name)
             if name.endswith("_faculty.txt") or name == "admin_staff.txt":
-                return (2, name)
+                return (3, name)
             return (0, name)
 
         for p in sorted(self.kb_dir.iterdir(), key=_priority):
             if not p.is_file() or p.suffix.lower() != ".txt":
-                continue
-            if p.name == "official_site_live_sync.txt":
                 continue
             if (p.name.endswith("_faculty.txt") or p.name == "admin_staff.txt") and not include_faculty:
                 continue
@@ -814,6 +836,8 @@ class RAGPipeline:
                 continue
             if not raw:
                 continue
+            if p.name == "official_site_live_sync.txt":
+                raw = self._dedup_official_snapshot(raw)
             block = f"[Doc: {p.name}]\n{raw}"
             if used + len(block) > max_chars:
                 continue
